@@ -1,0 +1,88 @@
+<?php
+
+namespace App\Livewire;
+
+use Livewire\Component;
+use App\Models\Appraisal;
+use App\Models\AppraisalTemplate;
+use Illuminate\Support\Facades\Auth;
+
+class AppraisalDashboard extends Component
+{
+    public $activeTemplate;
+    public $userAppraisals;
+    public $pendingApprovals;
+    
+    public function mount()
+    {
+        $this->activeTemplate = AppraisalTemplate::where('is_active', true)->first();
+        $this->loadUserData();
+    }
+
+    public function loadUserData()
+    {
+        $user = Auth::user();
+        
+        // Get user's own appraisals
+        $this->userAppraisals = Appraisal::where('user_id', $user->id)
+            ->with(['template', 'manager', 'hr', 'ceo'])
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        // Get pending approvals based on role
+        $this->pendingApprovals = collect();
+        
+        if ($user->isManager()) {
+            $this->pendingApprovals = Appraisal::where('manager_id', $user->id)
+                ->where('status', 'submitted')
+                ->with(['user', 'template'])
+                ->orderBy('updated_at', 'desc')
+                ->get();
+        } elseif ($user->isHR()) {
+            $this->pendingApprovals = Appraisal::where('status', 'manager_review')
+                ->with(['user', 'manager', 'template'])
+                ->get();
+        } elseif ($user->isCEO()) {
+            $this->pendingApprovals = Appraisal::where('status', 'ceo_review')
+                ->with(['user', 'manager', 'hr', 'template'])
+                ->get();
+        }
+    }
+
+    public function createAppraisal()
+    {
+        if (!$this->activeTemplate) {
+            session()->flash('error', 'No active appraisal template available.');
+            return;
+        }
+
+        $user = Auth::user();
+        
+        // Check if user already has a draft appraisal for this template
+        $existingDraftAppraisal = Appraisal::where('user_id', $user->id)
+            ->where('template_id', $this->activeTemplate->id)
+            ->where('status', 'draft')
+            ->first();
+
+        if ($existingDraftAppraisal) {
+            // If there's a draft, continue working on it
+            return redirect()->route('appraisals.show', $existingDraftAppraisal->id);
+        }
+
+        // Always create a new appraisal - allow multiple appraisals per template
+        $appraisal = Appraisal::create([
+            'user_id' => $user->id,
+            'template_id' => $this->activeTemplate->id,
+            'manager_id' => $user->manager_id,
+            'status' => 'draft',
+        ]);
+
+        session()->flash('message', 'New appraisal created successfully!');
+        return redirect()->route('appraisals.show', $appraisal->id);
+    }
+
+    public function render()
+    {
+        return view('livewire.appraisal-dashboard');
+    }
+}
