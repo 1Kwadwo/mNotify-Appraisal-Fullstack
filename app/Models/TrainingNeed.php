@@ -61,16 +61,16 @@ class TrainingNeed extends Model
         return $levels[$this->priority] ?? ['color' => 'gray', 'text' => 'Unknown'];
     }
 
-    // Get effective skill area (prefer new field over legacy)
-    public function getEffectiveSkillAreaAttribute()
-    {
-        return $this->skill_area ?? $this->weaknesses_identified ?? '';
-    }
-
     // Accessor to ensure backward compatibility when loading data
     public function getSkillAreaAttribute($value)
     {
         return $value ?? $this->weaknesses_identified;
+    }
+
+    // Get effective skill area (prefer new field over legacy)
+    public function getEffectiveSkillAreaAttribute()
+    {
+        return $this->skill_area ?? $this->weaknesses_identified ?? '';
     }
 
     // Check if this is a high priority training need

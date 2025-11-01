@@ -9,7 +9,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('k_p_i_s', function (Blueprint $table) {
-            $table->decimal('score', 5, 2)->default(0)->after('weight');
+            if (!Schema::hasColumn('k_p_i_s', 'score')) {
+                $table->decimal('score', 5, 2)->default(0)->after('weight');
+            }
         });
     }
 

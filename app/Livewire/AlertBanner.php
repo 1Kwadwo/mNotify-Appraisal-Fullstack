@@ -44,9 +44,7 @@ class AlertBanner extends Component
             $this->addHRAlerts($user);
         }
 
-        if ($user->isCEO()) {
-            $this->addCEOAlerts($user);
-        }
+
 
         // Filter out dismissed alerts
         $this->alerts = array_filter($this->alerts, function($alert) {
@@ -112,7 +110,7 @@ class AlertBanner extends Component
     private function addHRAlerts($user)
     {
         // Check for pending HR reviews
-        $pendingHRReviews = Appraisal::where('status', 'manager_review')->count();
+        $pendingHRReviews = Appraisal::where('status', 'hr_review')->count();
 
         if ($pendingHRReviews > 5) {
             $this->addAlert('warning', 'hr_backlog', 'High Volume of Pending Reviews', 
@@ -126,7 +124,7 @@ class AlertBanner extends Component
 
         // Check system health and completion rates
         $totalUsers = \App\Models\User::count();
-        $activeAppraisals = Appraisal::whereIn('status', ['draft', 'submitted', 'manager_review', 'hr_review', 'ceo_review'])->count();
+        $activeAppraisals = Appraisal::whereIn('status', ['draft', 'submitted', 'hr_review'])->count();
         $completionRate = $totalUsers > 0 ? (($totalUsers - $activeAppraisals) / $totalUsers) * 100 : 0;
 
         if ($completionRate < 30) {
@@ -135,13 +133,7 @@ class AlertBanner extends Component
                 route('dashboard'), 'medium');
         }
         
-        // Check for appraisals pending CEO approval
-        $pendingCEOApprovals = Appraisal::where('status', 'ceo_review')->count();
-        if ($pendingCEOApprovals > 3) {
-            $this->addAlert('info', 'ceo_backlog', 'Appraisals Awaiting CEO Approval', 
-                "There are {$pendingCEOApprovals} appraisals awaiting CEO approval. You may want to follow up.", 
-                route('dashboard'), 'medium');
-        }
+
         
         // Check for overdue manager reviews
         $overdueManagerReviews = Appraisal::where('status', 'submitted')
@@ -155,28 +147,7 @@ class AlertBanner extends Component
         }
     }
 
-    private function addCEOAlerts($user)
-    {
-        // Check for pending CEO approvals
-        $pendingCEOApprovals = Appraisal::where('status', 'ceo_review')->count();
 
-        if ($pendingCEOApprovals > 0) {
-            $this->addAlert('urgent', 'ceo_approval', 'CEO Approval Required', 
-                "There are {$pendingCEOApprovals} appraisal(s) awaiting your final approval.", 
-                route('dashboard'), 'urgent');
-        }
-
-        // Monthly performance summary
-        $completedThisMonth = Appraisal::where('status', 'completed')
-            ->where('completed_at', '>', Carbon::now()->startOfMonth())
-            ->count();
-
-        if ($completedThisMonth > 10) {
-            $this->addAlert('success', 'monthly_summary', 'Strong Performance This Month', 
-                "{$completedThisMonth} appraisals completed this month. Great team engagement!", 
-                route('dashboard'), 'low');
-        }
-    }
 
     private function addAlert($type, $id, $title, $message, $actionUrl = null, $priority = 'medium')
     {

@@ -7,6 +7,7 @@ use App\Models\Appraisal;
 use App\Models\KPI;
 use App\Models\Competency;
 use App\Models\TrainingNeed;
+use App\Models\ManagerialSkill;
 use Illuminate\Support\Facades\Auth;
 
 class ManagerReviewForm extends Component
@@ -16,6 +17,7 @@ class ManagerReviewForm extends Component
     public $overallRating = '';
     public $kpiRatings = [];
     public $competencyRatings = [];
+    public $managerialSkillRatings = [];
     public $recommendForPromotion = false;
     public $developmentRecommendations = '';
     
@@ -27,7 +29,7 @@ class ManagerReviewForm extends Component
 
     public function mount($appraisalId)
     {
-        $this->appraisal = Appraisal::with(['kpis', 'competencies', 'trainingNeeds', 'user', 'template'])
+        $this->appraisal = Appraisal::with(['kpis', 'competencies', 'trainingNeeds', 'managerialSkills', 'user', 'template'])
             ->findOrFail($appraisalId);
         
         // Debug information
@@ -63,6 +65,10 @@ class ManagerReviewForm extends Component
         foreach ($this->appraisal->competencies as $competency) {
             $this->competencyRatings[$competency->id] = $competency->manager_rating ?? '';
         }
+        
+        foreach ($this->appraisal->managerialSkills as $skill) {
+            $this->managerialSkillRatings[$skill->id] = $skill->manager_rating ?? '';
+        }
     }
 
     public function approveAppraisal()
@@ -83,16 +89,27 @@ class ManagerReviewForm extends Component
             }
         }
         
-        // Update appraisal with manager feedback
+        // Update Managerial Skills manager ratings
+        foreach ($this->managerialSkillRatings as $skillId => $rating) {
+            if ($rating) {
+                ManagerialSkill::where('id', $skillId)->update(['manager_rating' => $rating]);
+            }
+        }
+        
+        // Calculate weighted scores for manager review
+        $managerScores = $this->calculateManagerWeightedScores();
+        
+        // Update appraisal with manager feedback and scores
         $this->appraisal->update([
             'manager_comments' => $this->managerComments,
             'manager_overall_rating' => $this->overallRating,
             'development_recommendations' => $this->developmentRecommendations,
             'recommend_for_promotion' => $this->recommendForPromotion,
-            'status' => 'manager_review' // Send to HR for review
+            'manager_score' => $managerScores['overall_score'],
+            'status' => 'ceo_review' // Send to CEO for review (new workflow)
         ]);
         
-        session()->flash('message', 'Appraisal approved and sent to HR for review.');
+        session()->flash('message', 'Appraisal approved and sent to CEO for review.');
         return redirect()->route('dashboard');
     }
 
@@ -118,13 +135,57 @@ class ManagerReviewForm extends Component
 
         foreach ($items as $item) {
             $managerRating = $ratings[$item->id] ?? null;
-            if ($managerRating && $item->weight) {
-                $totalWeightedScore += ($managerRating * $item->weight);
-                $totalWeight += $item->weight;
+            $weight = $item->weightage ?? $item->weight ?? 0;
+            if ($managerRating && $weight) {
+                $totalWeightedScore += ($managerRating * $weight);
+                $totalWeight += $weight;
             }
         }
 
         return $totalWeight > 0 ? $totalWeightedScore / $totalWeight : 0;
+    }
+
+    public function calculateManagerWeightedScores()
+    {
+        $kpiScore = $this->calculateManagerScore($this->appraisal->kpis, $this->kpiRatings);
+        $competencyScore = $this->calculateManagerScore($this->appraisal->competencies, $this->competencyRatings);
+        $managerialScore = $this->calculateManagerScore($this->appraisal->managerialSkills, $this->managerialSkillRatings);
+        
+        // Calculate overall weighted average (assuming equal weight for each section)
+        $sections = [];
+        if ($kpiScore > 0) $sections[] = $kpiScore;
+        if ($competencyScore > 0) $sections[] = $competencyScore;
+        if ($managerialScore > 0) $sections[] = $managerialScore;
+        
+        $overallScore = count($sections) > 0 ? array_sum($sections) / count($sections) : 0;
+        
+        return [
+            'kpi_score' => round($kpiScore, 2),
+            'competency_score' => round($competencyScore, 2),
+            'managerial_score' => round($managerialScore, 2),
+            'overall_score' => round($overallScore, 2)
+        ];
+    }
+
+    public function getKpiWeightageTotal()
+    {
+        return $this->appraisal->kpis->sum(function($kpi) {
+            return $kpi->weightage ?? $kpi->weight ?? 0;
+        });
+    }
+
+    public function getCompetencyWeightageTotal()
+    {
+        return $this->appraisal->competencies->sum(function($competency) {
+            return $competency->weightage ?? $competency->weight ?? 0;
+        });
+    }
+
+    public function getManagerialSkillWeightageTotal()
+    {
+        return $this->appraisal->managerialSkills->sum(function($skill) {
+            return $skill->weightage ?? $skill->weight ?? 0;
+        });
     }
 
     public function render()

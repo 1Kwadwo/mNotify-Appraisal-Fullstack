@@ -15,7 +15,9 @@ class NotificationService
                 return static::sendEmployeeReminder($appraisal);
             case 'submitted':
                 return static::sendManagerReminder($appraisal);
-            case 'manager_review':
+            case 'ceo_review':
+                return static::sendCEOReminder($appraisal);
+            case 'hr_review':
                 return static::sendHRReminder($appraisal);
             default:
                 return false;
@@ -44,6 +46,24 @@ class NotificationService
         );
     }
 
+    public static function sendCEOReminder(Appraisal $appraisal)
+    {
+        $ceoUsers = User::where('role', 'ceo')->get();
+        $count = 0;
+        
+        foreach ($ceoUsers as $ceoUser) {
+            Notification::sendReminder(
+                $ceoUser->id,
+                'CEO Review Required',
+                "Please review {$appraisal->user->name}'s appraisal from {$appraisal->user->department}. Manager review has been completed.",
+                route('appraisals.show', $appraisal->id)
+            );
+            $count++;
+        }
+        
+        return $count;
+    }
+
     public static function sendHRReminder(Appraisal $appraisal)
     {
         $hrUsers = User::where('role', 'hr')->get();
@@ -70,24 +90,21 @@ class NotificationService
                 'message' => 'Your performance appraisal has been submitted and is now under manager review.',
                 'type' => 'success'
             ],
-            'manager_review' => [
+            'ceo_review' => [
                 'title' => 'Manager Review Completed',
-                'message' => 'Your manager has completed their review. Your appraisal is now with HR for evaluation.',
+                'message' => 'Your manager has completed their review. Your appraisal is now with the CEO for review.',
                 'type' => 'info'
             ],
             'hr_review' => [
-                'title' => 'HR Review Completed',
-                'message' => 'HR has completed their review. Your appraisal is now with CEO for final approval.',
-                'type' => 'info'
-            ],
-            'ceo_review' => [
-                'title' => 'CEO Review In Progress',
-                'message' => 'Your appraisal is now under CEO review for final approval.',
+                'title' => 'CEO Review Completed',
+                'message' => 'The CEO has completed their review. Your appraisal is now with HR for final evaluation.',
                 'type' => 'info'
             ],
             'completed' => [
-                'title' => 'Appraisal Approved by CEO!',
-                'message' => 'Your performance appraisal has been approved by the CEO. Final score: ' . number_format($appraisal->total_score ?? 0, 1) . '/5.0. You can now view your complete results and feedback.',
+                'title' => 'Appraisal Completed!',
+                'message' => $appraisal->user->isManager() || $appraisal->user->isCEO() 
+                    ? 'Your performance appraisal has been finalized by the CEO. Final score: ' . number_format($appraisal->total_score ?? 0, 1) . '/5.0. You can now view your complete results and feedback.'
+                    : 'Your performance appraisal has been finalized by HR. Final score: ' . number_format($appraisal->total_score ?? 0, 1) . '/5.0. You can now view your complete results and feedback.',
                 'type' => 'success'
             ]
         ];
@@ -114,7 +131,7 @@ class NotificationService
     {
         // Get all employees who have submitted appraisals
         $employeesWithAppraisals = User::whereHas('appraisals', function($query) {
-            $query->whereIn('status', ['submitted', 'manager_review', 'hr_review', 'ceo_review', 'completed']);
+            $query->whereIn('status', ['submitted', 'hr_review', 'completed']);
         })->get();
         
         $count = 0;
@@ -122,8 +139,8 @@ class NotificationService
             Notification::createForUser(
                 $employee->id,
                 'info',
-                'CEO Appraisal Review Update',
-                'The CEO has completed reviewing performance appraisals. Your appraisal process is progressing as scheduled.',
+                'HR Appraisal Review Update',
+                'HR has completed reviewing performance appraisals. Your appraisal process is progressing as scheduled.',
                 [
                     'action_url' => route('dashboard'),
                     'action_text' => 'View Dashboard',

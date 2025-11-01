@@ -4,10 +4,9 @@ namespace App\Livewire;
 
 use Livewire\Component;
 use App\Models\Appraisal;
-use App\Models\KPI;
-use App\Models\Competency;
-use App\Models\TrainingNeed;
-use App\Models\ManagerialSkill;
+use App\Services\AppraisalSectionConfigService;
+use App\Services\AppraisalValidationService;
+use App\Services\AppraisalDataService;
 use Illuminate\Support\Facades\Auth;
 
 class AppraisalForm extends Component
@@ -15,104 +14,98 @@ class AppraisalForm extends Component
     public $appraisal;
     public $currentSection = 'part-a';
     public $isManager = false;
+    public $isReadOnly = false;
 
-    
-    // Simple data structures - no complex nesting
+    // Section data
     public $kpiData = [];
     public $competencyData = [];
     public $trainingData = [];
     public $managerialData = [];
+    public $goalsData = [];
+
+    // UI state
+    public $sectionErrors = [];
+    public $showValidationSummary = false;
+    public $autoSaveStatus = 'saved';
+    public $isProcessing = false;
 
     protected $listeners = [
         'sectionUpdated' => 'handleSectionUpdate',
         'addRowToSection' => 'handleAddRow',
-        'removeRowFromSection' => 'handleRemoveRow'
+        'removeRowFromSection' => 'handleRemoveRow',
+        'triggerParentAutoSave' => 'autoSave'
     ];
+
+    // Auto-save when data changes
+    public function updated($propertyName)
+    {
+        // Don't auto-save if form is read-only
+        if ($this->isReadOnly) {
+            return;
+        }
+        
+        // Auto-save when any data property is updated
+        if (str_starts_with($propertyName, 'kpiData') || 
+            str_starts_with($propertyName, 'competencyData') || 
+            str_starts_with($propertyName, 'trainingData') || 
+            str_starts_with($propertyName, 'managerialData') ||
+            str_starts_with($propertyName, 'goalsData')) {
+            
+            $this->autoSave();
+        }
+    }
 
     public function mount($appraisalId)
     {
-        $this->appraisal = Appraisal::with(['kpis', 'competencies', 'trainingNeeds', 'managerialSkills', 'user'])->findOrFail($appraisalId);
+        $this->appraisal = Appraisal::with(['kpis', 'competencies', 'trainingNeeds', 'managerialSkills', 'user', 'returnedByManager'])->findOrFail($appraisalId);
         
-        // Check if user can edit this appraisal
+        // Check permissions
         if ($this->appraisal->user_id !== Auth::id() && !Auth::user()->isManager() && !Auth::user()->isHR() && !Auth::user()->isCEO()) {
             abort(403, 'Unauthorized access to this appraisal.');
         }
         
-        // Check if the appraisal owner is a manager
         $this->isManager = $this->appraisal->user->isManager() || $this->appraisal->user->isCEO();
+        
+        // Determine if form should be read-only
+        $this->isReadOnly = !$this->appraisal->isEditableByEmployee() || 
+                           ($this->appraisal->user_id === Auth::id() && !$this->appraisal->isEditableByEmployee());
         
         $this->loadData();
     }
 
     public function loadData()
     {
-        // Load KPI data
-        $this->kpiData = $this->appraisal->kpis->map(function($kpi) {
-            return [
-                'id' => $kpi->id,
-                'objective' => $kpi->objective ?? '',
-                'key_results' => $kpi->key_results ?? '',
-                'assessment_of_performance' => $kpi->assessment_of_performance ?? '',
-                'weightage' => $kpi->weightage ?? '',
-                'rating' => $kpi->rating ?? '',
-            ];
-        })->toArray();
-
-        if (empty($this->kpiData)) {
-            $this->kpiData = [['objective' => '', 'key_results' => '', 'assessment_of_performance' => '', 'weightage' => '', 'rating' => '']];
-        }
-
-        // Load Competency data
-        $this->competencyData = $this->appraisal->competencies->map(function($competency) {
-            return [
-                'id' => $competency->id,
-                'competency_name' => $competency->competency_name ?? $competency->name ?? '',
-                'description' => $competency->description ?? '',
-                'self_assessment' => $competency->assessment_of_performance ?? '',
-                'weightage' => $competency->weightage ?? '',
-                'rating' => $competency->rating ?? '',
-            ];
-        })->toArray();
-
-        if (empty($this->competencyData)) {
-            $this->competencyData = [['competency_name' => '', 'description' => '', 'self_assessment' => '', 'weightage' => '', 'rating' => '']];
-        }
-
-        // Load Training data
-        $this->trainingData = $this->appraisal->trainingNeeds->map(function($training) {
-            return [
-                'id' => $training->id,
-                'skill_area' => $training->skill_area ?? $training->weaknesses_identified ?? '',
-                'current_level' => $training->current_level ?? '',
-                'target_level' => $training->target_level ?? '',
-                'priority' => $training->priority ?? 'Medium',
-                'deadline' => $training->deadline ? $training->deadline->format('Y-m-d') : '',
-            ];
-        })->toArray();
-
-        if (empty($this->trainingData)) {
-            $this->trainingData = [['skill_area' => '', 'current_level' => '', 'target_level' => '', 'priority' => 'Medium', 'deadline' => '']];
-        }
-
-        // Load Managerial Skills data (if manager)
-        if ($this->isManager) {
-            $this->managerialData = $this->appraisal->managerialSkills->map(function($skill) {
-                return [
-                    'id' => $skill->id,
-                    'skill' => $skill->skill ?? $skill->competency ?? '',
-                    'description' => $skill->description ?? '',
-                    'self_assessment' => $skill->self_assessment ?? $skill->assessment_of_performance ?? '',
-                    'weightage' => $skill->weightage ?? '',
-                    'rating' => $skill->self_rating ?? $skill->rating ?? '',
-                ];
-            })->toArray();
-
-            if (empty($this->managerialData)) {
-                $this->managerialData = [['skill' => '', 'description' => '', 'self_assessment' => '', 'weightage' => '', 'rating' => '']];
-            }
-        }
+        // Refresh the appraisal to get latest data
+        $this->appraisal->refresh();
+        $this->appraisal->load(['kpis', 'competencies', 'trainingNeeds', 'managerialSkills']);
+        
+        $data = AppraisalDataService::loadAppraisalData($this->appraisal);
+        $this->kpiData = $data['kpiData'];
+        $this->competencyData = $data['competencyData'];
+        $this->trainingData = $data['trainingData'];
+        $this->managerialData = $data['managerialData'];
+        
+        // Load employee goals for this appraisal period
+        $this->loadEmployeeGoals();
+        
+        // Debug logging
+        \Log::info('Loaded appraisal data', [
+            'appraisal_id' => $this->appraisal->id,
+            'kpi_count' => count($this->kpiData),
+            'competency_count' => count($this->competencyData),
+            'training_count' => count($this->trainingData),
+            'managerial_count' => count($this->managerialData),
+            'kpi_sample' => $this->kpiData[0] ?? null,
+        ]);
     }
 
+    // Section management
+    public function switchSection($section)
+    {
+        $this->currentSection = $section;
+    }
+
+    // Row management
     public function addKpiRow()
     {
         $this->kpiData[] = ['objective' => '', 'key_results' => '', 'assessment_of_performance' => '', 'weightage' => '', 'rating' => ''];
@@ -167,11 +160,7 @@ class AppraisalForm extends Component
         }
     }
 
-    public function switchSection($section)
-    {
-        $this->currentSection = $section;
-    }
-
+    // Event handlers
     public function handleSectionUpdate($sectionType, $rows)
     {
         switch ($sectionType) {
@@ -192,308 +181,490 @@ class AppraisalForm extends Component
 
     public function handleAddRow($sectionType)
     {
-        switch ($sectionType) {
-            case 'kpi':
-                $this->addKpiRow();
-                break;
-            case 'competency':
-                $this->addCompetencyRow();
-                break;
-            case 'training':
-                $this->addTrainingRow();
-                break;
-            case 'managerial':
-                $this->addManagerialRow();
-                break;
-        }
+        match($sectionType) {
+            'kpi' => $this->addKpiRow(),
+            'competency' => $this->addCompetencyRow(),
+            'training' => $this->addTrainingRow(),
+            'managerial' => $this->addManagerialRow(),
+        };
     }
 
     public function handleRemoveRow($sectionType, $index)
     {
-        switch ($sectionType) {
-            case 'kpi':
-                $this->removeKpiRow($index);
-                break;
-            case 'competency':
-                $this->removeCompetencyRow($index);
-                break;
-            case 'training':
-                $this->removeTrainingRow($index);
-                break;
-            case 'managerial':
-                $this->removeManagerialRow($index);
-                break;
+        match($sectionType) {
+            'kpi' => $this->removeKpiRow($index),
+            'competency' => $this->removeCompetencyRow($index),
+            'training' => $this->removeTrainingRow($index),
+            'managerial' => $this->removeManagerialRow($index),
+        };
+    }
+
+    // Validation
+    public function runValidation()
+    {
+        $this->showValidationSummary = true;
+        $errors = AppraisalValidationService::validateAllSections(
+            $this->kpiData,
+            $this->competencyData,
+            $this->trainingData,
+            $this->managerialData,
+            $this->isManager
+        );
+        
+        $this->sectionErrors = $errors;
+        
+        if (empty($errors)) {
+            session()->flash('message', 'Validation passed! All sections are complete and properly filled.');
+        } else {
+            $errorCount = array_sum(array_map('count', $errors));
+            session()->flash('error', "Found {$errorCount} validation error(s). Please review the highlighted fields and error messages.");
         }
     }
 
+    public function validateFormForSubmission()
+    {
+        $this->showValidationSummary = true;
+        $allErrors = AppraisalValidationService::validateAllSections(
+            $this->kpiData,
+            $this->competencyData,
+            $this->trainingData,
+            $this->managerialData,
+            $this->isManager
+        );
+        
+        if (!empty($allErrors)) {
+            $errorMessages = [];
+            foreach ($allErrors as $sectionTitle => $sectionErrors) {
+                $errorMessages[] = "<strong>{$sectionTitle}:</strong><br>• " . implode('<br>• ', $sectionErrors);
+            }
+            
+            session()->flash('error', 'Please fix the following validation errors before submitting:<br><br>' . implode('<br><br>', $errorMessages));
+            return false;
+        }
+        
+        return true;
+    }
 
+    // Save operations
+    public function autoSave()
+    {
+        // Don't auto-save if form is read-only
+        if ($this->isReadOnly || $this->isProcessing || $this->autoSaveStatus === 'saving') {
+            return;
+        }
+        
+        $this->autoSaveStatus = 'saving';
+        $this->isProcessing = true;
+        
+        try {
+            AppraisalDataService::saveAllData(
+                $this->appraisal,
+                $this->kpiData,
+                $this->competencyData,
+                $this->trainingData,
+                $this->managerialData,
+                $this->goalsData,
+                $this->isManager
+            );
+            $this->autoSaveStatus = 'saved';
+        } catch (\Exception $e) {
+            $this->autoSaveStatus = 'error';
+            \Log::error('Auto-save failed: ' . $e->getMessage(), [
+                'exception' => $e,
+                'appraisal_id' => $this->appraisal->id
+            ]);
+        } finally {
+            $this->isProcessing = false;
+        }
+    }
 
     public function saveDraft()
     {
-        $this->saveAllData();
-        $this->appraisal->update(['status' => 'draft']);
-        session()->flash('message', 'Draft saved successfully!');
+        // Check if form is read-only
+        if ($this->isReadOnly) {
+            session()->flash('error', 'This appraisal cannot be edited at this time.');
+            return;
+        }
+        
+        try {
+            AppraisalDataService::saveAllData(
+                $this->appraisal,
+                $this->kpiData,
+                $this->competencyData,
+                $this->trainingData,
+                $this->managerialData,
+                $this->goalsData,
+                $this->isManager
+            );
+            $this->appraisal->update(['status' => 'draft']);
+            
+            // Reload data to ensure consistency
+            $this->loadData();
+            
+            session()->flash('message', 'Draft saved successfully!');
+            $this->autoSaveStatus = 'saved';
+        } catch (\Exception $e) {
+            session()->flash('error', 'Failed to save draft. Please try again.');
+            $this->autoSaveStatus = 'error';
+            \Log::error('Save draft failed: ' . $e->getMessage(), [
+                'exception' => $e,
+                'appraisal_id' => $this->appraisal->id
+            ]);
+        }
     }
 
     public function submitAppraisal()
     {
-        // Validate first
-        $errors = $this->validateForm();
-        if (!empty($errors)) {
-            session()->flash('error', 'Please fix the following issues:<br>• ' . implode('<br>• ', $errors));
+        // Check if form is read-only
+        if ($this->isReadOnly) {
+            session()->flash('error', 'This appraisal cannot be edited or submitted at this time.');
+            return;
+        }
+        
+        if (!$this->validateFormForSubmission()) {
             return;
         }
 
-        $this->saveAllData();
-        $this->calculateScores();
-        
-        $this->appraisal->update([
-            'status' => 'submitted',
-            'submitted_at' => now()
-        ]);
-        
-        session()->flash('message', 'Appraisal submitted successfully!');
-        return redirect()->route('dashboard');
-    }
-
-    private function saveAllData()
-    {
-        $this->saveKPIData();
-        $this->saveCompetencyData();
-        $this->saveTrainingData();
-        if ($this->isManager) {
-            $this->saveManagerialData();
+        try {
+            AppraisalDataService::saveAllData(
+                $this->appraisal,
+                $this->kpiData,
+                $this->competencyData,
+                $this->trainingData,
+                $this->managerialData,
+                $this->goalsData,
+                $this->isManager
+            );
+            
+            AppraisalDataService::calculateScores(
+                $this->appraisal,
+                $this->kpiData,
+                $this->competencyData,
+                $this->managerialData,
+                $this->isManager
+            );
+            
+            $this->appraisal->update([
+                'status' => 'submitted',
+                'submitted_at' => now(),
+                'is_editable_by_employee' => false // Lock the form after submission
+            ]);
+            
+            // Update read-only status
+            $this->isReadOnly = true;
+            
+            // Send notifications
+            \App\Services\NotificationService::sendAppraisalStatusUpdate($this->appraisal, 'submitted');
+            
+            session()->flash('message', 'Appraisal submitted successfully! Your manager will be notified for review.');
+            return redirect()->route('dashboard');
+            
+        } catch (\Exception $e) {
+            \Log::error('Appraisal submission failed: ' . $e->getMessage(), [
+                'appraisal_id' => $this->appraisal->id,
+                'exception' => $e
+            ]);
+            
+            session()->flash('error', 'Failed to submit appraisal. Please try again.');
         }
     }
 
-    private function saveKPIData()
-    {
-        $this->appraisal->kpis()->delete();
-        
-        foreach ($this->kpiData as $row) {
-            if (!empty($row['objective'])) {
-                KPI::create([
-                    'appraisal_id' => $this->appraisal->id,
-                    'name' => $row['objective'], // Use objective as name
-                    'objective' => $row['objective'],
-                    'key_results' => $row['key_results'] ?? '',
-                    'assessment_of_performance' => $row['assessment_of_performance'] ?? '',
-                    'weightage' => is_numeric($row['weightage']) ? $row['weightage'] : 0,
-                    'rating' => is_numeric($row['rating']) ? $row['rating'] : null,
-                ]);
-            }
-        }
-    }
-
-    private function saveCompetencyData()
-    {
-        $this->appraisal->competencies()->delete();
-        
-        foreach ($this->competencyData as $row) {
-            if (!empty($row['competency_name'])) {
-                Competency::create([
-                    'appraisal_id' => $this->appraisal->id,
-                    'name' => $row['competency_name'], // Use competency_name as name
-                    'competency_name' => $row['competency_name'],
-                    'description' => $row['description'] ?? '',
-                    'assessment_of_performance' => $row['self_assessment'] ?? '',
-                    'weightage' => is_numeric($row['weightage']) ? $row['weightage'] : 0,
-                    'rating' => is_numeric($row['rating']) ? $row['rating'] : null,
-                ]);
-            }
-        }
-    }
-
-    private function saveTrainingData()
-    {
-        $this->appraisal->trainingNeeds()->delete();
-        
-        foreach ($this->trainingData as $row) {
-            if (!empty($row['skill_area'])) {
-                TrainingNeed::create([
-                    'appraisal_id' => $this->appraisal->id,
-                    'skill_area' => $row['skill_area'],
-                    'current_level' => $row['current_level'] ?? '',
-                    'target_level' => $row['target_level'] ?? '',
-                    'priority' => $row['priority'] ?? 'Medium',
-                    'deadline' => $row['deadline'] ?? null,
-                    // Provide backward compatibility with legacy field
-                    'weaknesses_identified' => $row['skill_area'], // Use skill_area as weaknesses_identified for compatibility
-                ]);
-            }
-        }
-    }
-
-    private function saveManagerialData()
-    {
-        if (!$this->isManager) return;
-        
-        $this->appraisal->managerialSkills()->delete();
-        
-        foreach ($this->managerialData as $row) {
-            if (!empty($row['skill'])) {
-                ManagerialSkill::create([
-                    'appraisal_id' => $this->appraisal->id,
-                    'skill' => $row['skill'],
-                    'description' => $row['description'] ?? '',
-                    'self_assessment' => $row['self_assessment'] ?? '',
-                    'weightage' => is_numeric($row['weightage']) ? $row['weightage'] : 0,
-                    'self_rating' => is_numeric($row['rating']) ? $row['rating'] : null,
-                ]);
-            }
-        }
-    }
-
-    private function validateForm()
-    {
-        $errors = [];
-        
-        // Check if sections have data
-        $hasKpis = count(array_filter($this->kpiData, fn($row) => !empty($row['objective']))) > 0;
-        $hasCompetencies = count(array_filter($this->competencyData, fn($row) => !empty($row['competency_name']))) > 0;
-        $hasTraining = count(array_filter($this->trainingData, fn($row) => !empty($row['skill_area']))) > 0;
-        $hasManagerial = !$this->isManager || count(array_filter($this->managerialData, fn($row) => !empty($row['skill']))) > 0;
-        
-        if (!$hasKpis) $errors[] = 'Add at least one KPI';
-        if (!$hasCompetencies) $errors[] = 'Add at least one Competency';
-        if (!$hasTraining) $errors[] = 'Add at least one Training Need';
-        if (!$hasManagerial) $errors[] = 'Add at least one Managerial Skill';
-        
-        // Check weightages
-        $kpiTotal = array_sum(array_column(array_filter($this->kpiData, fn($row) => !empty($row['objective'])), 'weightage'));
-        $competencyTotal = array_sum(array_column(array_filter($this->competencyData, fn($row) => !empty($row['competency_name'])), 'weightage'));
-        
-        if ($hasKpis && abs($kpiTotal - 100) > 0.01) {
-            $errors[] = "KPI weightages must total 100% (currently {$kpiTotal}%)";
-        }
-        if ($hasCompetencies && abs($competencyTotal - 100) > 0.01) {
-            $errors[] = "Competency weightages must total 100% (currently {$competencyTotal}%)";
-        }
-        
-        if ($this->isManager) {
-            $managerialTotal = array_sum(array_column(array_filter($this->managerialData, fn($row) => !empty($row['skill'])), 'weightage'));
-            if ($hasManagerial && abs($managerialTotal - 100) > 0.01) {
-                $errors[] = "Managerial Skills weightages must total 100% (currently {$managerialTotal}%)";
-            }
-        }
-        
-        return $errors;
-    }
-
-    private function calculateScores()
-    {
-        // Calculate KPI score
-        $kpiTotal = 0;
-        $kpiWeight = 0;
-        foreach ($this->kpiData as $row) {
-            if (!empty($row['objective']) && is_numeric($row['weightage']) && is_numeric($row['rating'])) {
-                $kpiTotal += ($row['rating'] * $row['weightage']);
-                $kpiWeight += $row['weightage'];
-            }
-        }
-        if ($kpiWeight > 0) {
-            $this->appraisal->update(['kpi_score' => $kpiTotal / $kpiWeight]);
-        }
-
-        // Calculate Competency score
-        $compTotal = 0;
-        $compWeight = 0;
-        foreach ($this->competencyData as $row) {
-            if (!empty($row['competency_name']) && is_numeric($row['weightage']) && is_numeric($row['rating'])) {
-                $compTotal += ($row['rating'] * $row['weightage']);
-                $compWeight += $row['weightage'];
-            }
-        }
-        if ($compWeight > 0) {
-            $this->appraisal->update(['competency_score' => $compTotal / $compWeight]);
-        }
-
-        // Calculate Managerial score (if manager)
-        if ($this->isManager) {
-            $manTotal = 0;
-            $manWeight = 0;
-            foreach ($this->managerialData as $row) {
-                if (!empty($row['skill']) && is_numeric($row['weightage']) && is_numeric($row['rating'])) {
-                    $manTotal += ($row['rating'] * $row['weightage']);
-                    $manWeight += $row['weightage'];
-                }
-            }
-            if ($manWeight > 0) {
-                $this->appraisal->update(['managerial_score' => $manTotal / $manWeight]);
-            }
-        }
-
-        // Calculate total score
-        $kpiScore = $this->appraisal->fresh()->kpi_score;
-        $competencyScore = $this->appraisal->fresh()->competency_score;
-        $managerialScore = $this->appraisal->fresh()->managerial_score;
-        
-        if ($this->isManager && $kpiScore && $competencyScore && $managerialScore) {
-            $totalScore = ($kpiScore * 0.45) + ($competencyScore * 0.30) + ($managerialScore * 0.25);
-            $this->appraisal->update(['total_score' => $totalScore]);
-        } elseif (!$this->isManager && $kpiScore && $competencyScore) {
-            $totalScore = ($kpiScore * 0.6) + ($competencyScore * 0.4);
-            $this->appraisal->update(['total_score' => $totalScore]);
-        }
-    }
-
+    // Computed properties
     public function getKpiWeightageTotalProperty()
     {
-        return array_sum(array_column(array_filter($this->kpiData, fn($row) => !empty($row['objective'])), 'weightage'));
+        $filteredData = array_filter($this->kpiData, fn($row) => !empty($row['objective']));
+        $weightages = array_column($filteredData, 'weightage');
+        return array_sum(array_map(fn($w) => is_numeric($w) ? (float)$w : 0, $weightages));
     }
 
     public function getCompetencyWeightageTotalProperty()
     {
-        return array_sum(array_column(array_filter($this->competencyData, fn($row) => !empty($row['competency_name'])), 'weightage'));
+        $filteredData = array_filter($this->competencyData, fn($row) => !empty($row['competency_name']));
+        $weightages = array_column($filteredData, 'weightage');
+        return array_sum(array_map(fn($w) => is_numeric($w) ? (float)$w : 0, $weightages));
     }
 
     public function getManagerialWeightageTotalProperty()
     {
-        return array_sum(array_column(array_filter($this->managerialData, fn($row) => !empty($row['skill'])), 'weightage'));
+        $filteredData = array_filter($this->managerialData, fn($row) => !empty($row['skill']));
+        $weightages = array_column($filteredData, 'weightage');
+        return array_sum(array_map(fn($w) => is_numeric($w) ? (float)$w : 0, $weightages));
     }
 
-    public function getKpiColumnsProperty()
+    // Section configuration helpers
+    public function getSectionConfig($sectionType)
     {
+        $data = match($sectionType) {
+            'kpi', 'part-a' => $this->kpiData,
+            'competency', 'part-b' => $this->competencyData,
+            'training', 'part-c' => $this->trainingData,
+            'managerial', 'part-d' => $this->managerialData,
+            default => []
+        };
+
+        return AppraisalSectionConfigService::getSectionConfig($sectionType, $data, $this->isManager);
+    }
+
+    public function getSectionCompletionStatus($sectionType)
+    {
+        $config = $this->getSectionConfig($sectionType);
+        if (!$config) return ['complete' => false, 'progress' => 0];
+
+        $keyField = AppraisalSectionConfigService::getSectionKeyField($sectionType);
+        $data = $config['data'];
+        
+        $hasData = count(array_filter($data, fn($row) => !empty($row[$keyField]))) > 0;
+        
+        if (!$hasData) {
+            return ['complete' => false, 'progress' => 0];
+        }
+
+        // Calculate progress based on filled required fields
+        $totalRequiredFields = 0;
+        $filledRequiredFields = 0;
+        
+        foreach ($data as $row) {
+            if (!empty($row[$keyField])) {
+                foreach ($config['columns'] as $column) {
+                    if ($column['required']) {
+                        $totalRequiredFields++;
+                        if (!empty($row[$column['key']] ?? '')) {
+                            $filledRequiredFields++;
+                        }
+                    }
+                }
+            }
+        }
+        
+        $progress = $totalRequiredFields > 0 ? round(($filledRequiredFields / $totalRequiredFields) * 100) : 0;
+        
         return [
-            ['key' => 'objective', 'label' => 'Objective', 'type' => 'textarea'],
-            ['key' => 'key_results', 'label' => 'Key Results', 'type' => 'textarea'],
-            ['key' => 'assessment_of_performance', 'label' => 'Assessment of Performance', 'type' => 'textarea'],
-            ['key' => 'weightage', 'label' => 'Weightage (%)', 'type' => 'number'],
-            ['key' => 'rating', 'label' => 'Self Rating (1-5)', 'type' => 'number'],
+            'complete' => $progress >= 100,
+            'progress' => $progress
         ];
     }
 
-    public function getCompetencyColumnsProperty()
+    public function getOverallProgress()
     {
+        $sections = ['kpi', 'competency', 'training'];
+        if ($this->isManager) {
+            $sections[] = 'managerial';
+        }
+
+        $totalProgress = 0;
+        $sectionCount = count($sections);
+
+        foreach ($sections as $sectionType) {
+            $status = $this->getSectionCompletionStatus($sectionType);
+            $totalProgress += $status['progress'];
+        }
+
+        return $sectionCount > 0 ? round($totalProgress / $sectionCount) : 0;
+    }
+
+    public function isReadyForSubmission()
+    {
+        // Check if all required sections have data and proper weightages
+        $kpiReady = $this->kpiWeightageTotal == 100 && $this->hasValidKpiData();
+        $competencyReady = $this->competencyWeightageTotal == 100 && $this->hasValidCompetencyData();
+        
+        if ($this->isManager) {
+            $managerialReady = $this->managerialWeightageTotal == 100 && $this->hasValidManagerialData();
+            return $kpiReady && $competencyReady && $managerialReady;
+        }
+        
+        return $kpiReady && $competencyReady;
+    }
+
+    private function hasValidKpiData()
+    {
+        foreach ($this->kpiData as $row) {
+            if (!empty($row['objective']) && empty($row['rating'])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private function hasValidCompetencyData()
+    {
+        foreach ($this->competencyData as $row) {
+            if (!empty($row['competency_name']) && empty($row['rating'])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private function hasValidManagerialData()
+    {
+        foreach ($this->managerialData as $row) {
+            if (!empty($row['skill']) && empty($row['rating'])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public function getValidationErrorsForSection($sectionType)
+    {
+        return $this->sectionErrors[$sectionType] ?? [];
+    }
+
+    public function debugData()
+    {
+        \Log::info('Debug appraisal data', [
+            'appraisal_id' => $this->appraisal->id,
+            'status' => $this->appraisal->status,
+            'kpis_in_db' => $this->appraisal->kpis->count(),
+            'competencies_in_db' => $this->appraisal->competencies->count(),
+            'training_in_db' => $this->appraisal->trainingNeeds->count(),
+            'managerial_in_db' => $this->appraisal->managerialSkills->count(),
+            'kpi_data_loaded' => count($this->kpiData),
+            'competency_data_loaded' => count($this->competencyData),
+            'training_data_loaded' => count($this->trainingData),
+            'managerial_data_loaded' => count($this->managerialData),
+            'sample_kpi' => $this->kpiData[0] ?? 'none',
+            'sample_competency' => $this->competencyData[0] ?? 'none',
+        ]);
+        
+        session()->flash('message', 'Debug data logged. Check the logs for details.');
+    }
+
+    /**
+     * Load employee goals for the appraisal period
+     */
+    private function loadEmployeeGoals()
+    {
+        // Find the most recent submitted goals for this employee
+        $employeeGoal = \App\Models\EmployeeGoal::with('goalItems')
+            ->where('user_id', $this->appraisal->user_id)
+            ->where('status', 'submitted')
+            ->latest('submitted_at')
+            ->first();
+
+        if ($employeeGoal) {
+            $this->goalsData = $employeeGoal->goalItems->map(function ($goal) {
+                return [
+                    'id' => $goal->id,
+                    'title' => $goal->title,
+                    'description' => $goal->description,
+                    'success_criteria' => $goal->success_criteria,
+                    'category' => $goal->category,
+                    'priority' => $goal->priority,
+                    'target_date' => $goal->target_date ? $goal->target_date->format('Y-m-d') : null,
+                    'weightage' => $goal->weightage,
+                    // Achievement tracking fields
+                    'achievement_status' => $goal->achievement_status ?? 'pending',
+                    'achievement_percentage' => $goal->achievement_percentage ?? 0,
+                    'achievement_comments' => $goal->achievement_comments ?? '',
+                    'self_rating' => $goal->self_rating ?? 0,
+                    'achievement_evidence' => $goal->achievement_evidence ?? '',
+                ];
+            })->toArray();
+        } else {
+            $this->goalsData = [];
+        }
+    }
+
+    /**
+     * Get goals section completion status
+     */
+    public function getGoalsCompletionStatus()
+    {
+        if (empty($this->goalsData)) {
+            return ['progress' => 0, 'completed' => 0, 'total' => 0];
+        }
+
+        $total = count($this->goalsData);
+        $completed = 0;
+
+        foreach ($this->goalsData as $goal) {
+            // Consider a goal complete if it has status, percentage, rating, and comments
+            if (!empty($goal['achievement_status']) && 
+                $goal['achievement_status'] !== 'pending' &&
+                !empty($goal['achievement_comments']) &&
+                $goal['self_rating'] > 0) {
+                $completed++;
+            }
+        }
+
+        $progress = $total > 0 ? round(($completed / $total) * 100) : 0;
+
         return [
-            ['key' => 'competency_name', 'label' => 'Competency', 'type' => 'text'],
-            ['key' => 'description', 'label' => 'Description', 'type' => 'textarea'],
-            ['key' => 'self_assessment', 'label' => 'Self Assessment', 'type' => 'textarea'],
-            ['key' => 'weightage', 'label' => 'Weightage (%)', 'type' => 'number'],
-            ['key' => 'rating', 'label' => 'Self Rating (1-5)', 'type' => 'number'],
+            'progress' => $progress,
+            'completed' => $completed,
+            'total' => $total
         ];
     }
 
-    public function getTrainingColumnsProperty()
+    /**
+     * Get the current workflow status message
+     */
+    public function getWorkflowStatusMessage()
     {
-        return [
-            ['key' => 'skill_area', 'label' => 'Skill Area', 'type' => 'text'],
-            ['key' => 'current_level', 'label' => 'Current Level', 'type' => 'text'],
-            ['key' => 'target_level', 'label' => 'Target Level', 'type' => 'text'],
-            ['key' => 'priority', 'label' => 'Priority', 'type' => 'select', 'options' => ['Low', 'Medium', 'High']],
-            ['key' => 'deadline', 'label' => 'Deadline', 'type' => 'date'],
-        ];
+        if ($this->appraisal->status === 'submitted' && !$this->appraisal->is_editable_by_employee) {
+            return 'This appraisal has been submitted and is under review by your manager.';
+        }
+        
+        if ($this->appraisal->status === 'returned' && $this->appraisal->is_editable_by_employee) {
+            $returnedBy = $this->appraisal->returnedByManager ? $this->appraisal->returnedByManager->name : 'your manager';
+            return "This appraisal has been returned by {$returnedBy} for revision. Please review the feedback and resubmit.";
+        }
+        
+        if ($this->appraisal->status === 'under_review') {
+            return 'This appraisal is currently under review.';
+        }
+        
+        if ($this->appraisal->status === 'completed') {
+            return 'This appraisal has been completed and finalized.';
+        }
+        
+        return null;
     }
 
-    public function getManagerialColumnsProperty()
+    /**
+     * Check if the current user can edit this appraisal
+     */
+    public function canEdit()
     {
-        return [
-            ['key' => 'skill', 'label' => 'Managerial Skill', 'type' => 'text'],
-            ['key' => 'description', 'label' => 'Description', 'type' => 'textarea'],
-            ['key' => 'self_assessment', 'label' => 'Self Assessment', 'type' => 'textarea'],
-            ['key' => 'weightage', 'label' => 'Weightage (%)', 'type' => 'number'],
-            ['key' => 'rating', 'label' => 'Self Rating (1-5)', 'type' => 'number'],
-        ];
+        // Only the employee can edit their own appraisal
+        if ($this->appraisal->user_id !== Auth::id()) {
+            return false;
+        }
+        
+        // Check if it's editable based on workflow status
+        return $this->appraisal->isEditableByEmployee();
+    }
+
+    /**
+     * Get status badge class for UI
+     */
+    public function getStatusBadgeClass()
+    {
+        return match($this->appraisal->status) {
+            'draft' => 'bg-gray-100 text-gray-800',
+            'submitted' => 'bg-blue-100 text-blue-800',
+            'under_review' => 'bg-yellow-100 text-yellow-800',
+            'returned' => 'bg-orange-100 text-orange-800',
+            'completed' => 'bg-green-100 text-green-800',
+            default => 'bg-gray-100 text-gray-800'
+        };
+    }
+
+    /**
+     * Get human-readable status text
+     */
+    public function getStatusText()
+    {
+        return match($this->appraisal->status) {
+            'draft' => 'Draft',
+            'submitted' => 'Submitted',
+            'under_review' => 'Under Review',
+            'returned' => 'Returned for Revision',
+            'completed' => 'Completed',
+            default => ucfirst($this->appraisal->status)
+        };
     }
 
     public function render()

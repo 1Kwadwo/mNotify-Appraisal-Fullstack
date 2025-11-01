@@ -12,8 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('competencies', function (Blueprint $table) {
-            $table->decimal('score', 5, 2)->default(0)->after('description');
-            //
+            if (!Schema::hasColumn('competencies', 'score')) {
+                $table->decimal('score', 5, 2)->default(0)->after('description');
+            }
         });
     }
 

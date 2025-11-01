@@ -12,9 +12,11 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('competencies', function (Blueprint $table) {
-
-            $table->unsignedBigInteger('appraisal_id')->after('id');
-            $table->foreign('appraisal_id')->references('id')->on('appraisals')->onDelete('cascade');
+            // Only add appraisal_id if it doesn't already exist
+            if (!Schema::hasColumn('competencies', 'appraisal_id')) {
+                $table->unsignedBigInteger('appraisal_id')->after('id');
+                $table->foreign('appraisal_id')->references('id')->on('appraisals')->onDelete('cascade');
+            }
         });
     }
 
@@ -24,9 +26,11 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('competencies', function (Blueprint $table) {
-            $table->dropForeign(['appraisal_id']);
-            $table->dropColumn('appraisal_id'); // removes the column if rolled back
-            //
+            // Only drop if the column exists and was added by this migration
+            if (Schema::hasColumn('competencies', 'appraisal_id')) {
+                $table->dropForeign(['appraisal_id']);
+                $table->dropColumn('appraisal_id');
+            }
         });
     }
 };

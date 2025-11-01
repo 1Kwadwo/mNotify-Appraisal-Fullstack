@@ -22,8 +22,6 @@ class AppraisalController extends Controller
                                    ->where('status', 'submitted')
                                    ->get();
         } elseif ($user->role === 'hr') {
-            $appraisals = Appraisal::where('status', 'manager_review')->get();
-        } else { // CEO
             $appraisals = Appraisal::where('status', 'hr_review')->get();
         }
 
@@ -134,7 +132,7 @@ class AppraisalController extends Controller
             return redirect()->back()->with('error', 'Appraisal not ready for manager approval.');
         }
 
-        $appraisal->update(['status' => 'manager_review']);
+        $appraisal->update(['status' => 'hr_review']);
 
         return redirect()->back()->with('success', 'Appraisal approved and sent to HR for review.');
     }
@@ -144,26 +142,14 @@ class AppraisalController extends Controller
     {
         $appraisal = Appraisal::findOrFail($id);
 
-        if ($appraisal->status !== 'manager_review') {
-            return redirect()->back()->with('error', 'Appraisal not ready for HR approval.');
-        }
-
-        $appraisal->update(['status' => 'hr_review']);
-
-        return redirect()->back()->with('success', 'Appraisal approved by HR.');
-    }
-
-    // CEO finalizes appraisal
-    public function ceoApprove($id)
-    {
-        $appraisal = Appraisal::findOrFail($id);
-
         if ($appraisal->status !== 'hr_review') {
-            return redirect()->back()->with('error', 'Appraisal not ready for CEO approval.');
+            return redirect()->back()->with('error', 'Appraisal not ready for HR approval.');
         }
 
         $appraisal->update(['status' => 'completed']);
 
-        return redirect()->back()->with('success', 'Appraisal finalized by CEO.');
+        return redirect()->back()->with('success', 'Appraisal finalized by HR.');
     }
+
+
 }

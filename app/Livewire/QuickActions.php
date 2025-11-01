@@ -53,7 +53,7 @@ class QuickActions extends Component
 
         // Get recent activity
         $this->recentActivity = Appraisal::where('user_id', $user->id)
-            ->whereIn('status', ['submitted', 'manager_review', 'hr_review', 'ceo_review', 'completed'])
+            ->whereIn('status', ['submitted', 'ceo_review', 'hr_review', 'completed'])
             ->with('template')
             ->orderBy('updated_at', 'desc')
             ->limit(5)
@@ -74,10 +74,8 @@ class QuickActions extends Component
     {
         return match($status) {
             'submitted' => 'Submitted for manager review',
-            'manager_review' => 'Under HR review',
             'hr_review' => 'Under HR review',
-            'ceo_review' => 'Under CEO review',
-            'completed' => 'Approved by CEO',
+            'completed' => 'Completed by HR',
             default => 'Status updated'
         };
     }

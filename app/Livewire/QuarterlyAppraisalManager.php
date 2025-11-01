@@ -92,10 +92,8 @@ class QuarterlyAppraisalManager extends Component
             $statusMap = [
                 'draft' => ['status' => 'in_progress', 'color' => 'yellow', 'text' => 'In Progress'],
                 'submitted' => ['status' => 'submitted', 'color' => 'blue', 'text' => 'Submitted'],
-                'manager_review' => ['status' => 'under_review', 'color' => 'purple', 'text' => 'Manager Review'],
-                'hr_review' => ['status' => 'hr_review', 'color' => 'orange', 'text' => 'HR Review'],
-                'ceo_review' => ['status' => 'ceo_review', 'color' => 'indigo', 'text' => 'CEO Review'],
-                'completed' => ['status' => 'completed', 'color' => 'green', 'text' => 'CEO Approved'],
+                'hr_review' => ['status' => 'under_review', 'color' => 'purple', 'text' => 'HR Review'],
+                'completed' => ['status' => 'completed', 'color' => 'green', 'text' => 'HR Approved'],
             ];
 
             return $statusMap[$appraisal->status] ?? ['status' => 'unknown', 'color' => 'gray', 'text' => 'Unknown'];

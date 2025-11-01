@@ -46,7 +46,9 @@ Route::get('dashboard', function () {
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::view('/dashboard/employee', 'dashboards.employee')->name('dashboards.employee');
     Route::view('/dashboard/manager', 'dashboards.manager')->name('dashboards.manager');
-    Route::view('/dashboard/hr', 'dashboards.hr')->name('dashboards.hr');
+    Route::get('/dashboard/hr/{tab?}', function ($tab = 'analytics') {
+        return view('dashboards.hr', compact('tab'));
+    })->name('dashboards.hr');
     Route::view('/dashboard/ceo', 'dashboards.ceo')->name('dashboards.ceo');
 });
 
@@ -76,6 +78,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/appraisals/{id}/ceo-review', function ($id) {
         return view('appraisals.ceo-review', compact('id'));
     })->name('appraisals.ceoReview');
+    
+    // Goal management routes
+    Route::get('/goals/{templateId}/form', function ($templateId) {
+        return view('goals.employee-form', compact('templateId'));
+    })->name('goals.form');
+    
+    Route::get('/goals/{templateId}/submissions', function ($templateId) {
+        return view('goals.hr-submissions', ['templateId' => $templateId]);
+    })->name('goals.submissions');
 });
 
 // Temporary route to log in as any user by ID (for development/testing)

@@ -5,6 +5,8 @@ namespace App\Livewire;
 use Livewire\Component;
 use App\Models\Appraisal;
 use App\Models\AppraisalTemplate;
+use App\Models\GoalTemplate;
+use App\Models\EmployeeGoal;
 use Illuminate\Support\Facades\Auth;
 
 class AppraisalDashboard extends Component
@@ -12,10 +14,15 @@ class AppraisalDashboard extends Component
     public $activeTemplate;
     public $userAppraisals;
     public $pendingApprovals;
+    public $activeGoalTemplate;
+    public $userGoals;
     
     public function mount()
     {
         $this->activeTemplate = AppraisalTemplate::where('is_active', true)->first();
+        $this->activeGoalTemplate = GoalTemplate::where('is_active', true)
+            ->where('is_published', true)
+            ->first();
         $this->loadUserData();
     }
 
@@ -29,6 +36,12 @@ class AppraisalDashboard extends Component
             ->orderBy('created_at', 'desc')
             ->get();
 
+        // Get user's goal submissions
+        $this->userGoals = EmployeeGoal::where('user_id', $user->id)
+            ->with(['goalTemplate'])
+            ->orderBy('created_at', 'desc')
+            ->get();
+
         // Get pending approvals based on role
         $this->pendingApprovals = collect();
         
@@ -38,13 +51,14 @@ class AppraisalDashboard extends Component
                 ->with(['user', 'template'])
                 ->orderBy('updated_at', 'desc')
                 ->get();
-        } elseif ($user->isHR()) {
-            $this->pendingApprovals = Appraisal::where('status', 'manager_review')
-                ->with(['user', 'manager', 'template'])
-                ->get();
         } elseif ($user->isCEO()) {
             $this->pendingApprovals = Appraisal::where('status', 'ceo_review')
-                ->with(['user', 'manager', 'hr', 'template'])
+                ->with(['user', 'manager', 'template'])
+                ->orderBy('updated_at', 'desc')
+                ->get();
+        } elseif ($user->isHR()) {
+            $this->pendingApprovals = Appraisal::where('status', 'hr_review')
+                ->with(['user', 'manager', 'template'])
                 ->get();
         }
     }
@@ -79,6 +93,21 @@ class AppraisalDashboard extends Component
 
         session()->flash('message', 'New appraisal created successfully!');
         return redirect()->route('appraisals.show', $appraisal->id);
+    }
+
+    public function accessGoalForm()
+    {
+        if (!$this->activeGoalTemplate) {
+            session()->flash('error', 'No active goal template available.');
+            return;
+        }
+
+        if (!$this->activeGoalTemplate->isAvailableForSubmission()) {
+            session()->flash('error', 'Goal submission period has ended.');
+            return;
+        }
+
+        return redirect()->route('goals.form', $this->activeGoalTemplate->id);
     }
 
     public function render()

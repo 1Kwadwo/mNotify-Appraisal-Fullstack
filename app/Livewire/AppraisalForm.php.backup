@@ -1,0 +1,1348 @@
+<?php
+
+namespace App\Livewire;
+
+use Livewire\Component;
+use App\Models\Appraisal;
+use App\Models\KPI;
+use App\Models\Competency;
+use App\Models\TrainingNeed;
+use App\Models\ManagerialSkill;
+use Illuminate\Support\Facades\Auth;
+
+/**
+ * Enhanced Appraisal Form Component
+ * 
+ * This component implements section-specific configurations for the enhanced appraisal form
+ * with structured sections matching professional Excel-based format.
+ * 
+ * Section Configurations:
+ * - Part A: Key Performance Indicators (KPI) - 5 columns with weightage validation
+ * - Part B: Competencies - 5 columns with weightage validation  
+ * - Part C: Training & Development Needs - 5 columns without weightage
+ * - Part D: Managerial Skills - 5 columns with weightage validation (managers only)
+ * 
+ * Each section configuration includes:
+ * - Column definitions with types, validation rules, and options
+ * - Required field specifications
+ * - Placeholder text and help information
+ * - Validation rules and constraints
+ */
+class AppraisalForm extends Component
+{
+    public $appraisal;
+    public $currentSection = 'part-a';
+    public $isManager = false;
+
+    
+    // Simple data structures - no complex nesting
+    public $kpiData = [];
+    public $competencyData = [];
+    public $trainingData = [];
+    public $managerialData = [];
+
+    // Validation and error handling properties
+    public $validationErrors = [];
+    public $sectionErrors = [];
+    public $fieldErrors = [];
+    public $showValidationSummary = false;
+    public $autoSaveStatus = 'saved';
+    
+    // Performance optimization: Caching and loading states
+    public $sectionCompletionCache = [];
+    public $lastCacheUpdate = null;
+    public $isProcessing = false;
+    public $processingMessage = '';
+    public $batchUpdateQueue = [];
+
+    protected $listeners = [
+        'sectionUpdated' => 'handleSectionUpdate',
+        'addRowToSection' => 'handleAddRow',
+        'removeRowFromSection' => 'handleRemoveRow',
+        'triggerParentAutoSave' => 'autoSave'
+    ];
+
+    /**
+     * Get validation rules for a specific section
+     */
+    public function getSectionValidationRules($sectionType)
+    {
+        $config = $this->getSectionConfig($sectionType);
+        if (!$config) return [];
+
+        $rules = [];
+        foreach ($config['columns'] as $column) {
+            if (isset($column['validation'])) {
+                $rules[$column['key']] = $column['validation'];
+            }
+        }
+        return $rules;
+    }
+
+    /**
+     * Get field configuration for a specific column
+     */
+    public function getFieldConfig($sectionType, $fieldKey)
+    {
+        $config = $this->getSectionConfig($sectionType);
+        if (!$config) return null;
+
+        foreach ($config['columns'] as $column) {
+            if ($column['key'] === $fieldKey) {
+                return $column;
+            }
+        }
+        return null;
+    }
+
+    public function mount($appraisalId)
+    {
+        $this->appraisal = Appraisal::with(['kpis', 'competencies', 'trainingNeeds', 'managerialSkills', 'user'])->findOrFail($appraisalId);
+        
+        // Check if user can edit this appraisal
+        if ($this->appraisal->user_id !== Auth::id() && !Auth::user()->isManager() && !Auth::user()->isHR() && !Auth::user()->isCEO()) {
+            abort(403, 'Unauthorized access to this appraisal.');
+        }
+        
+        // Check if the appraisal owner is a manager
+        $this->isManager = $this->appraisal->user->isManager() || $this->appraisal->user->isCEO();
+        
+        $this->loadData();
+    }
+
+    public function loadData()
+    {
+        // Load KPI data
+        $this->kpiData = $this->appraisal->kpis->map(function($kpi) {
+            return [
+                'id' => $kpi->id,
+                'objective' => $kpi->objective ?? '',
+                'key_results' => $kpi->key_results ?? '',
+                'assessment_of_performance' => $kpi->assessment_of_performance ?? '',
+                'weightage' => $kpi->weightage ?? '',
+                'rating' => $kpi->rating ?? '',
+            ];
+        })->toArray();
+
+        if (empty($this->kpiData)) {
+            $this->kpiData = [['objective' => '', 'key_results' => '', 'assessment_of_performance' => '', 'weightage' => '', 'rating' => '']];
+        }
+
+        // Load Competency data
+        $this->competencyData = $this->appraisal->competencies->map(function($competency) {
+            return [
+                'id' => $competency->id,
+                'competency_name' => $competency->competency_name ?? $competency->name ?? '',
+                'description' => $competency->description ?? '',
+                'self_assessment' => $competency->assessment_of_performance ?? '',
+                'weightage' => $competency->weightage ?? '',
+                'rating' => $competency->rating ?? '',
+            ];
+        })->toArray();
+
+        if (empty($this->competencyData)) {
+            $this->competencyData = [['competency_name' => '', 'description' => '', 'self_assessment' => '', 'weightage' => '', 'rating' => '']];
+        }
+
+        // Load Training data
+        $this->trainingData = $this->appraisal->trainingNeeds->map(function($training) {
+            return [
+                'id' => $training->id,
+                'skill_area' => $training->skill_area ?? $training->weaknesses_identified ?? '',
+                'current_level' => $training->current_level ?? '',
+                'target_level' => $training->target_level ?? '',
+                'priority' => $training->priority ?? 'Medium',
+                'deadline' => $training->deadline ? $training->deadline->format('Y-m-d') : '',
+            ];
+        })->toArray();
+
+        if (empty($this->trainingData)) {
+            $this->trainingData = [['skill_area' => '', 'current_level' => '', 'target_level' => '', 'priority' => 'Medium', 'deadline' => '']];
+        }
+
+        // Load Managerial Skills data (if manager)
+        if ($this->isManager) {
+            $this->managerialData = $this->appraisal->managerialSkills->map(function($skill) {
+                return [
+                    'id' => $skill->id,
+                    'skill' => $skill->skill ?? $skill->competency ?? '',
+                    'description' => $skill->description ?? '',
+                    'self_assessment' => $skill->self_assessment ?? $skill->assessment_of_performance ?? '',
+                    'weightage' => $skill->weightage ?? '',
+                    'rating' => $skill->self_rating ?? $skill->rating ?? '',
+                ];
+            })->toArray();
+
+            if (empty($this->managerialData)) {
+                $this->managerialData = [['skill' => '', 'description' => '', 'self_assessment' => '', 'weightage' => '', 'rating' => '']];
+            }
+        }
+    }
+
+    public function addKpiRow()
+    {
+        $this->kpiData[] = ['objective' => '', 'key_results' => '', 'assessment_of_performance' => '', 'weightage' => '', 'rating' => ''];
+    }
+
+    public function removeKpiRow($index)
+    {
+        if (count($this->kpiData) > 1) {
+            unset($this->kpiData[$index]);
+            $this->kpiData = array_values($this->kpiData);
+        }
+    }
+
+    public function addCompetencyRow()
+    {
+        $this->competencyData[] = ['competency_name' => '', 'description' => '', 'self_assessment' => '', 'weightage' => '', 'rating' => ''];
+    }
+
+    public function removeCompetencyRow($index)
+    {
+        if (count($this->competencyData) > 1) {
+            unset($this->competencyData[$index]);
+            $this->competencyData = array_values($this->competencyData);
+        }
+    }
+
+    public function addTrainingRow()
+    {
+        $this->trainingData[] = ['skill_area' => '', 'current_level' => '', 'target_level' => '', 'priority' => 'Medium', 'deadline' => ''];
+    }
+
+    public function removeTrainingRow($index)
+    {
+        if (count($this->trainingData) > 1) {
+            unset($this->trainingData[$index]);
+            $this->trainingData = array_values($this->trainingData);
+        }
+    }
+
+    public function addManagerialRow()
+    {
+        if ($this->isManager) {
+            $this->managerialData[] = ['skill' => '', 'description' => '', 'self_assessment' => '', 'weightage' => '', 'rating' => ''];
+        }
+    }
+
+    public function removeManagerialRow($index)
+    {
+        if ($this->isManager && count($this->managerialData) > 1) {
+            unset($this->managerialData[$index]);
+            $this->managerialData = array_values($this->managerialData);
+        }
+    }
+
+    public function switchSection($section)
+    {
+        $this->currentSection = $section;
+    }
+
+    public function handleSectionUpdate($sectionType, $rows)
+    {
+        switch ($sectionType) {
+            case 'kpi':
+                $this->kpiData = $rows;
+                break;
+            case 'competency':
+                $this->competencyData = $rows;
+                break;
+            case 'training':
+                $this->trainingData = $rows;
+                break;
+            case 'managerial':
+                $this->managerialData = $rows;
+                break;
+        }
+    }
+
+    public function handleAddRow($sectionType)
+    {
+        switch ($sectionType) {
+            case 'kpi':
+                $this->addKpiRow();
+                break;
+            case 'competency':
+                $this->addCompetencyRow();
+                break;
+            case 'training':
+                $this->addTrainingRow();
+                break;
+            case 'managerial':
+                $this->addManagerialRow();
+                break;
+        }
+    }
+
+    public function handleRemoveRow($sectionType, $index)
+    {
+        switch ($sectionType) {
+            case 'kpi':
+                $this->removeKpiRow($index);
+                break;
+            case 'competency':
+                $this->removeCompetencyRow($index);
+                break;
+            case 'training':
+                $this->removeTrainingRow($index);
+                break;
+            case 'managerial':
+                $this->removeManagerialRow($index);
+                break;
+        }
+    }
+
+
+
+
+
+
+
+
+
+
+
+    public function saveDraft()
+    {
+        try {
+            $this->saveAllData();
+            $this->appraisal->update(['status' => 'draft']);
+            session()->flash('message', 'Draft saved successfully!');
+            $this->autoSaveStatus = 'saved';
+        } catch (\Exception $e) {
+            session()->flash('error', 'Failed to save draft. Please try again.');
+            $this->autoSaveStatus = 'error';
+            \Log::error('Save draft failed: ' . $e->getMessage());
+        }
+    }
+
+    public function submitAppraisal()
+    {
+        // Use comprehensive validation
+        if (!$this->validateFormForSubmission()) {
+            return;
+        }
+
+        $this->saveAllData();
+        $this->calculateScores();
+        
+        $this->appraisal->update([
+            'status' => 'submitted',
+            'submitted_at' => now()
+        ]);
+        
+        session()->flash('message', 'Appraisal submitted successfully!');
+        return redirect()->route('dashboard');
+    }
+
+    private function saveAllData()
+    {
+        $this->saveKPIData();
+        $this->saveCompetencyData();
+        $this->saveTrainingData();
+        if ($this->isManager) {
+            $this->saveManagerialData();
+        }
+    }
+
+    private function saveKPIData()
+    {
+        $this->appraisal->kpis()->delete();
+        
+        foreach ($this->kpiData as $row) {
+            if (!empty($row['objective'])) {
+                KPI::create([
+                    'appraisal_id' => $this->appraisal->id,
+                    'name' => $row['objective'], // Use objective as name
+                    'objective' => $row['objective'],
+                    'key_results' => $row['key_results'] ?? '',
+                    'assessment_of_performance' => $row['assessment_of_performance'] ?? '',
+                    'weightage' => is_numeric($row['weightage']) ? $row['weightage'] : 0,
+                    'rating' => is_numeric($row['rating']) ? $row['rating'] : null,
+                ]);
+            }
+        }
+    }
+
+    private function saveCompetencyData()
+    {
+        $this->appraisal->competencies()->delete();
+        
+        foreach ($this->competencyData as $row) {
+            if (!empty($row['competency_name'])) {
+                Competency::create([
+                    'appraisal_id' => $this->appraisal->id,
+                    'name' => $row['competency_name'], // Use competency_name as name
+                    'competency_name' => $row['competency_name'],
+                    'description' => $row['description'] ?? '',
+                    'assessment_of_performance' => $row['self_assessment'] ?? '',
+                    'weightage' => is_numeric($row['weightage']) ? $row['weightage'] : 0,
+                    'rating' => is_numeric($row['rating']) ? $row['rating'] : null,
+                ]);
+            }
+        }
+    }
+
+    private function saveTrainingData()
+    {
+        $this->appraisal->trainingNeeds()->delete();
+        
+        foreach ($this->trainingData as $row) {
+            if (!empty($row['skill_area'])) {
+                TrainingNeed::create([
+                    'appraisal_id' => $this->appraisal->id,
+                    'skill_area' => $row['skill_area'],
+                    'current_level' => $row['current_level'] ?? '',
+                    'target_level' => $row['target_level'] ?? '',
+                    'priority' => $row['priority'] ?? 'Medium',
+                    'deadline' => $row['deadline'] ?? null,
+                    // Provide backward compatibility with legacy field
+                    'weaknesses_identified' => $row['skill_area'], // Use skill_area as weaknesses_identified for compatibility
+                ]);
+            }
+        }
+    }
+
+    private function saveManagerialData()
+    {
+        if (!$this->isManager) return;
+        
+        $this->appraisal->managerialSkills()->delete();
+        
+        foreach ($this->managerialData as $row) {
+            if (!empty($row['skill'])) {
+                ManagerialSkill::create([
+                    'appraisal_id' => $this->appraisal->id,
+                    'skill' => $row['skill'],
+                    'description' => $row['description'] ?? '',
+                    'self_assessment' => $row['self_assessment'] ?? '',
+                    'weightage' => is_numeric($row['weightage']) ? $row['weightage'] : 0,
+                    'self_rating' => is_numeric($row['rating']) ? $row['rating'] : null,
+                ]);
+            }
+        }
+    }
+
+    private function validateForm()
+    {
+        $errors = [];
+        
+        // Validate each section using configuration
+        $sections = [
+            'kpi' => ['data' => $this->kpiData, 'key_field' => 'objective', 'name' => 'KPI'],
+            'competency' => ['data' => $this->competencyData, 'key_field' => 'competency_name', 'name' => 'Competency'],
+            'training' => ['data' => $this->trainingData, 'key_field' => 'skill_area', 'name' => 'Training Need'],
+        ];
+
+        if ($this->isManager) {
+            $sections['managerial'] = ['data' => $this->managerialData, 'key_field' => 'skill', 'name' => 'Managerial Skill'];
+        }
+
+        foreach ($sections as $sectionType => $section) {
+            $config = $this->getSectionConfig($sectionType);
+            $hasData = count(array_filter($section['data'], fn($row) => !empty($row[$section['key_field']]))) > 0;
+            
+            if (!$hasData) {
+                $errors[] = "Add at least one {$section['name']}";
+                continue;
+            }
+
+            // Validate section data against configuration
+            $sectionErrors = $this->validateSectionData($sectionType, $section['data']);
+            $errors = array_merge($errors, $sectionErrors);
+
+            // Check weightages for sections that require them
+            if ($config['weightage_required']) {
+                $filteredData = array_filter($section['data'], fn($row) => !empty($row[$section['key_field']]));
+                $weightages = array_column($filteredData, 'weightage');
+                $total = array_sum(array_map(fn($w) => is_numeric($w) ? (float)$w : 0, $weightages));
+                
+                if (abs($total - 100) > 0.01) {
+                    $errors[] = "{$section['name']} weightages must total 100% (currently {$total}%)";
+                }
+            }
+        }
+        
+        return $errors;
+    }
+
+    private function calculateScores()
+    {
+        // Calculate KPI score
+        $kpiTotal = 0;
+        $kpiWeight = 0;
+        foreach ($this->kpiData as $row) {
+            if (!empty($row['objective']) && is_numeric($row['weightage']) && is_numeric($row['rating'])) {
+                $kpiTotal += ($row['rating'] * $row['weightage']);
+                $kpiWeight += $row['weightage'];
+            }
+        }
+        if ($kpiWeight > 0) {
+            $this->appraisal->update(['kpi_score' => $kpiTotal / $kpiWeight]);
+        }
+
+        // Calculate Competency score
+        $compTotal = 0;
+        $compWeight = 0;
+        foreach ($this->competencyData as $row) {
+            if (!empty($row['competency_name']) && is_numeric($row['weightage']) && is_numeric($row['rating'])) {
+                $compTotal += ($row['rating'] * $row['weightage']);
+                $compWeight += $row['weightage'];
+            }
+        }
+        if ($compWeight > 0) {
+            $this->appraisal->update(['competency_score' => $compTotal / $compWeight]);
+        }
+
+        // Calculate Managerial score (if manager)
+        if ($this->isManager) {
+            $manTotal = 0;
+            $manWeight = 0;
+            foreach ($this->managerialData as $row) {
+                if (!empty($row['skill']) && is_numeric($row['weightage']) && is_numeric($row['rating'])) {
+                    $manTotal += ($row['rating'] * $row['weightage']);
+                    $manWeight += $row['weightage'];
+                }
+            }
+            if ($manWeight > 0) {
+                $this->appraisal->update(['managerial_score' => $manTotal / $manWeight]);
+            }
+        }
+
+        // Calculate total score
+        $kpiScore = $this->appraisal->fresh()->kpi_score;
+        $competencyScore = $this->appraisal->fresh()->competency_score;
+        $managerialScore = $this->appraisal->fresh()->managerial_score;
+        
+        if ($this->isManager && $kpiScore && $competencyScore && $managerialScore) {
+            $totalScore = ($kpiScore * 0.45) + ($competencyScore * 0.30) + ($managerialScore * 0.25);
+            $this->appraisal->update(['total_score' => $totalScore]);
+        } elseif (!$this->isManager && $kpiScore && $competencyScore) {
+            $totalScore = ($kpiScore * 0.6) + ($competencyScore * 0.4);
+            $this->appraisal->update(['total_score' => $totalScore]);
+        }
+    }
+
+    public function getKpiWeightageTotalProperty()
+    {
+        $filteredData = array_filter($this->kpiData, fn($row) => !empty($row['objective']));
+        $weightages = array_column($filteredData, 'weightage');
+        return array_sum(array_map(fn($w) => is_numeric($w) ? (float)$w : 0, $weightages));
+    }
+
+    public function getCompetencyWeightageTotalProperty()
+    {
+        $filteredData = array_filter($this->competencyData, fn($row) => !empty($row['competency_name']));
+        $weightages = array_column($filteredData, 'weightage');
+        return array_sum(array_map(fn($w) => is_numeric($w) ? (float)$w : 0, $weightages));
+    }
+
+    public function getManagerialWeightageTotalProperty()
+    {
+        $filteredData = array_filter($this->managerialData, fn($row) => !empty($row['skill']));
+        $weightages = array_column($filteredData, 'weightage');
+        return array_sum(array_map(fn($w) => is_numeric($w) ? (float)$w : 0, $weightages));
+    }
+
+    public function getKpiColumnsProperty()
+    {
+        return [
+            [
+                'key' => 'objective', 
+                'label' => 'Objective', 
+                'type' => 'textarea',
+                'required' => true,
+                'validation' => 'required|string|max:1000',
+                'placeholder' => 'Enter your key performance objective...'
+            ],
+            [
+                'key' => 'key_results', 
+                'label' => 'Key Results', 
+                'type' => 'textarea',
+                'required' => true,
+                'validation' => 'required|string|max:1000',
+                'placeholder' => 'Describe the key results expected...'
+            ],
+            [
+                'key' => 'assessment_of_performance', 
+                'label' => 'Assessment of Performance', 
+                'type' => 'textarea',
+                'required' => true,
+                'validation' => 'required|string|max:1000',
+                'placeholder' => 'Assess your performance against this objective...'
+            ],
+            [
+                'key' => 'weightage', 
+                'label' => 'Weightage (%)', 
+                'type' => 'number',
+                'required' => true,
+                'validation' => 'required|numeric|min:0|max:100',
+                'min' => 0,
+                'max' => 100,
+                'step' => 0.1,
+                'placeholder' => '0.0'
+            ],
+            [
+                'key' => 'rating', 
+                'label' => 'Self Rating (1-5)', 
+                'type' => 'select',
+                'required' => true,
+                'validation' => 'required|integer|min:1|max:5',
+                'options' => [
+                    1 => '1 - Poor',
+                    2 => '2 - Below Average', 
+                    3 => '3 - Average',
+                    4 => '4 - Good',
+                    5 => '5 - Excellent'
+                ],
+                'placeholder' => 'Select rating...'
+            ],
+        ];
+    }
+
+    public function getCompetencyColumnsProperty()
+    {
+        return [
+            [
+                'key' => 'competency_name', 
+                'label' => 'Competency', 
+                'type' => 'text',
+                'required' => true,
+                'validation' => 'required|string|max:255',
+                'placeholder' => 'Enter competency name...'
+            ],
+            [
+                'key' => 'description', 
+                'label' => 'Description', 
+                'type' => 'textarea',
+                'required' => true,
+                'validation' => 'required|string|max:1000',
+                'placeholder' => 'Describe this competency...'
+            ],
+            [
+                'key' => 'self_assessment', 
+                'label' => 'Self Assessment', 
+                'type' => 'textarea',
+                'required' => true,
+                'validation' => 'required|string|max:1000',
+                'placeholder' => 'Assess your competency level...'
+            ],
+            [
+                'key' => 'weightage', 
+                'label' => 'Weightage (%)', 
+                'type' => 'number',
+                'required' => true,
+                'validation' => 'required|numeric|min:0|max:100',
+                'min' => 0,
+                'max' => 100,
+                'step' => 0.1,
+                'placeholder' => '0.0'
+            ],
+            [
+                'key' => 'rating', 
+                'label' => 'Self Rating (1-5)', 
+                'type' => 'select',
+                'required' => true,
+                'validation' => 'required|integer|min:1|max:5',
+                'options' => [
+                    1 => '1 - Poor',
+                    2 => '2 - Below Average', 
+                    3 => '3 - Average',
+                    4 => '4 - Good',
+                    5 => '5 - Excellent'
+                ],
+                'placeholder' => 'Select rating...'
+            ],
+        ];
+    }
+
+    public function getTrainingColumnsProperty()
+    {
+        return [
+            [
+                'key' => 'skill_area', 
+                'label' => 'Skill Area', 
+                'type' => 'text',
+                'required' => true,
+                'validation' => 'required|string|max:255',
+                'placeholder' => 'Enter skill area for development...'
+            ],
+            [
+                'key' => 'current_level', 
+                'label' => 'Current Level', 
+                'type' => 'select',
+                'required' => true,
+                'validation' => 'required|string',
+                'options' => [
+                    'Beginner' => 'Beginner',
+                    'Intermediate' => 'Intermediate',
+                    'Advanced' => 'Advanced',
+                    'Expert' => 'Expert'
+                ],
+                'placeholder' => 'Select current level...'
+            ],
+            [
+                'key' => 'target_level', 
+                'label' => 'Target Level', 
+                'type' => 'select',
+                'required' => true,
+                'validation' => 'required|string',
+                'options' => [
+                    'Beginner' => 'Beginner',
+                    'Intermediate' => 'Intermediate',
+                    'Advanced' => 'Advanced',
+                    'Expert' => 'Expert'
+                ],
+                'placeholder' => 'Select target level...'
+            ],
+            [
+                'key' => 'priority', 
+                'label' => 'Priority', 
+                'type' => 'select',
+                'required' => true,
+                'validation' => 'required|in:Low,Medium,High',
+                'options' => [
+                    'High' => 'High',
+                    'Medium' => 'Medium',
+                    'Low' => 'Low'
+                ],
+                'placeholder' => 'Select priority...'
+            ],
+            [
+                'key' => 'deadline', 
+                'label' => 'Deadline', 
+                'type' => 'date',
+                'required' => false,
+                'validation' => 'nullable|date|after:today',
+                'placeholder' => 'Select target completion date...'
+            ],
+        ];
+    }
+
+    public function getManagerialColumnsProperty()
+    {
+        return [
+            [
+                'key' => 'skill', 
+                'label' => 'Managerial Skill', 
+                'type' => 'text',
+                'required' => true,
+                'validation' => 'required|string|max:255',
+                'placeholder' => 'Enter managerial skill...'
+            ],
+            [
+                'key' => 'description', 
+                'label' => 'Description', 
+                'type' => 'textarea',
+                'required' => true,
+                'validation' => 'required|string|max:1000',
+                'placeholder' => 'Describe this managerial skill...'
+            ],
+            [
+                'key' => 'self_assessment', 
+                'label' => 'Self Assessment', 
+                'type' => 'textarea',
+                'required' => true,
+                'validation' => 'required|string|max:1000',
+                'placeholder' => 'Assess your managerial skill level...'
+            ],
+            [
+                'key' => 'weightage', 
+                'label' => 'Weightage (%)', 
+                'type' => 'number',
+                'required' => true,
+                'validation' => 'required|numeric|min:0|max:100',
+                'min' => 0,
+                'max' => 100,
+                'step' => 0.1,
+                'placeholder' => '0.0'
+            ],
+            [
+                'key' => 'rating', 
+                'label' => 'Self Rating (1-5)', 
+                'type' => 'select',
+                'required' => true,
+                'validation' => 'required|integer|min:1|max:5',
+                'options' => [
+                    1 => '1 - Poor',
+                    2 => '2 - Below Average', 
+                    3 => '3 - Average',
+                    4 => '4 - Good',
+                    5 => '5 - Excellent'
+                ],
+                'placeholder' => 'Select rating...'
+            ],
+        ];
+    }
+
+    /**
+     * Get section configuration by section type
+     */
+    public function getSectionConfig($sectionType)
+    {
+        switch ($sectionType) {
+            case 'kpi':
+            case 'part-a':
+                return [
+                    'title' => 'PART A: KEY PERFORMANCE INDICATORS',
+                    'columns' => $this->getKpiColumnsProperty(),
+                    'data' => $this->kpiData,
+                    'weightage_required' => true,
+                    'description' => 'Define your key performance objectives and assess your achievement against them.'
+                ];
+            case 'competency':
+            case 'part-b':
+                return [
+                    'title' => 'PART B: COMPETENCIES',
+                    'columns' => $this->getCompetencyColumnsProperty(),
+                    'data' => $this->competencyData,
+                    'weightage_required' => true,
+                    'description' => 'Evaluate your competencies and skills relevant to your role.'
+                ];
+            case 'training':
+            case 'part-c':
+                return [
+                    'title' => 'PART C: TRAINING & DEVELOPMENT NEEDS',
+                    'columns' => $this->getTrainingColumnsProperty(),
+                    'data' => $this->trainingData,
+                    'weightage_required' => false,
+                    'description' => 'Identify areas for professional development and skill enhancement.'
+                ];
+            case 'managerial':
+            case 'part-d':
+                return [
+                    'title' => 'PART D: MANAGERIAL SKILLS',
+                    'columns' => $this->getManagerialColumnsProperty(),
+                    'data' => $this->managerialData,
+                    'weightage_required' => true,
+                    'description' => 'Assess your managerial and leadership capabilities.',
+                    'conditional' => $this->isManager
+                ];
+            default:
+                return null;
+        }
+    }
+
+    /**
+     * Get all section configurations
+     */
+    public function getAllSectionConfigs()
+    {
+        $sections = [
+            'part-a' => $this->getSectionConfig('part-a'),
+            'part-b' => $this->getSectionConfig('part-b'),
+            'part-c' => $this->getSectionConfig('part-c'),
+        ];
+
+        if ($this->isManager) {
+            $sections['part-d'] = $this->getSectionConfig('part-d');
+        }
+
+        return $sections;
+    }
+
+    /**
+     * Validate section data against column configuration
+     */
+    public function validateSectionData($sectionType, $data)
+    {
+        $config = $this->getSectionConfig($sectionType);
+        if (!$config) return [];
+
+        $errors = [];
+        $columns = $config['columns'];
+
+        foreach ($data as $rowIndex => $row) {
+            foreach ($columns as $column) {
+                $key = $column['key'];
+                $value = $row[$key] ?? '';
+
+                // Check required fields
+                if ($column['required'] && empty($value)) {
+                    $errors[] = "Row " . ($rowIndex + 1) . ": {$column['label']} is required";
+                }
+
+                // Type-specific validation
+                if (!empty($value)) {
+                    switch ($column['type']) {
+                        case 'number':
+                            if (!is_numeric($value)) {
+                                $errors[] = "Row " . ($rowIndex + 1) . ": {$column['label']} must be a number";
+                            } elseif (isset($column['min']) && $value < $column['min']) {
+                                $errors[] = "Row " . ($rowIndex + 1) . ": {$column['label']} must be at least {$column['min']}";
+                            } elseif (isset($column['max']) && $value > $column['max']) {
+                                $errors[] = "Row " . ($rowIndex + 1) . ": {$column['label']} must not exceed {$column['max']}";
+                            }
+                            break;
+                        case 'select':
+                            if (isset($column['options']) && !in_array($value, array_keys($column['options']))) {
+                                $errors[] = "Row " . ($rowIndex + 1) . ": {$column['label']} has an invalid value";
+                            }
+                            break;
+                        case 'date':
+                            if (!strtotime($value)) {
+                                $errors[] = "Row " . ($rowIndex + 1) . ": {$column['label']} must be a valid date";
+                            }
+                            break;
+                    }
+                }
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * Validate a specific section and update section errors
+     */
+    public function validateSection($sectionType)
+    {
+        $config = $this->getSectionConfig($sectionType);
+        if (!$config) return [];
+
+        $errors = [];
+        $sectionName = $config['title'];
+        
+        // Get section data
+        $data = $config['data'];
+        $keyField = $this->getSectionKeyField($sectionType);
+        
+        // Check if section has any data
+        $hasData = count(array_filter($data, fn($row) => !empty($row[$keyField]))) > 0;
+        
+        if (!$hasData) {
+            $errors[] = "At least one entry is required in {$sectionName}";
+        } else {
+            // Validate individual fields
+            $fieldErrors = $this->validateSectionData($sectionType, $data);
+            $errors = array_merge($errors, $fieldErrors);
+
+            // Check weightages for sections that require them
+            if ($config['weightage_required']) {
+                $filteredData = array_filter($data, fn($row) => !empty($row[$keyField]));
+                $weightages = array_column($filteredData, 'weightage');
+                $total = array_sum(array_map(fn($w) => is_numeric($w) ? (float)$w : 0, $weightages));
+                
+                if (abs($total - 100) > 0.01) {
+                    $errors[] = "Weightages must total 100% (currently {$total}%)";
+                }
+            }
+        }
+
+        // Update section errors
+        $this->sectionErrors[$sectionType] = $errors;
+        
+        return $errors;
+    }
+
+    /**
+     * Validate all sections and return comprehensive error summary
+     */
+    public function validateAllSections()
+    {
+        $allErrors = [];
+        $this->sectionErrors = [];
+        
+        $sections = ['kpi', 'competency', 'training'];
+        if ($this->isManager) {
+            $sections[] = 'managerial';
+        }
+
+        foreach ($sections as $sectionType) {
+            $sectionErrors = $this->validateSection($sectionType);
+            if (!empty($sectionErrors)) {
+                $config = $this->getSectionConfig($sectionType);
+                $allErrors[$config['title']] = $sectionErrors;
+            }
+        }
+
+        $this->validationErrors = $allErrors;
+        return $allErrors;
+    }
+
+    /**
+     * Get the key field for a section type
+     */
+    private function getSectionKeyField($sectionType)
+    {
+        switch ($sectionType) {
+            case 'kpi':
+                return 'objective';
+            case 'competency':
+                return 'competency_name';
+            case 'training':
+                return 'skill_area';
+            case 'managerial':
+                return 'skill';
+            default:
+                return '';
+        }
+    }
+
+    /**
+     * Check if a specific field has validation errors
+     */
+    public function hasFieldError($sectionType, $rowIndex, $fieldKey)
+    {
+        $config = $this->getSectionConfig($sectionType);
+        if (!$config) return false;
+
+        $data = $config['data'];
+        $row = $data[$rowIndex] ?? [];
+        $value = $row[$fieldKey] ?? '';
+
+        // Find column configuration
+        $column = null;
+        foreach ($config['columns'] as $col) {
+            if ($col['key'] === $fieldKey) {
+                $column = $col;
+                break;
+            }
+        }
+
+        if (!$column) return false;
+
+        // Check if field is required and empty
+        if ($column['required'] && empty($value)) {
+            return true;
+        }
+
+        // Check type-specific validation
+        if (!empty($value)) {
+            switch ($column['type']) {
+                case 'number':
+                    if (!is_numeric($value)) return true;
+                    if (isset($column['min']) && $value < $column['min']) return true;
+                    if (isset($column['max']) && $value > $column['max']) return true;
+                    break;
+                case 'select':
+                    if (isset($column['options']) && !in_array($value, array_keys($column['options']))) return true;
+                    break;
+                case 'date':
+                    if (!strtotime($value)) return true;
+                    break;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Get field error message for a specific field
+     */
+    public function getFieldErrorMessage($sectionType, $rowIndex, $fieldKey)
+    {
+        $config = $this->getSectionConfig($sectionType);
+        if (!$config) return '';
+
+        $data = $config['data'];
+        $row = $data[$rowIndex] ?? [];
+        $value = $row[$fieldKey] ?? '';
+
+        // Find column configuration
+        $column = null;
+        foreach ($config['columns'] as $col) {
+            if ($col['key'] === $fieldKey) {
+                $column = $col;
+                break;
+            }
+        }
+
+        if (!$column) return '';
+
+        // Check if field is required and empty
+        if ($column['required'] && empty($value)) {
+            return "{$column['label']} is required";
+        }
+
+        // Check type-specific validation
+        if (!empty($value)) {
+            switch ($column['type']) {
+                case 'number':
+                    if (!is_numeric($value)) return "{$column['label']} must be a number";
+                    if (isset($column['min']) && $value < $column['min']) return "{$column['label']} must be at least {$column['min']}";
+                    if (isset($column['max']) && $value > $column['max']) return "{$column['label']} must not exceed {$column['max']}";
+                    break;
+                case 'select':
+                    if (isset($column['options']) && !in_array($value, array_keys($column['options']))) return "{$column['label']} has an invalid value";
+                    break;
+                case 'date':
+                    if (!strtotime($value)) return "{$column['label']} must be a valid date";
+                    break;
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Performance optimized section completion status with caching
+     */
+    public function getSectionCompletionStatus($sectionType)
+    {
+        // Performance optimization: Use cached results if available and recent
+        $cacheKey = "completion_{$sectionType}";
+        if (isset($this->sectionCompletionCache[$cacheKey]) && 
+            $this->lastCacheUpdate && 
+            (time() - $this->lastCacheUpdate) < 5) { // Cache for 5 seconds
+            return $this->sectionCompletionCache[$cacheKey];
+        }
+        
+        $config = $this->getSectionConfig($sectionType);
+        if (!$config) {
+            $result = ['complete' => false, 'progress' => 0];
+            $this->sectionCompletionCache[$cacheKey] = $result;
+            return $result;
+        }
+
+        $data = $config['data'];
+        $keyField = $this->getSectionKeyField($sectionType);
+        
+        // Performance optimization: Quick data check
+        $hasData = $this->quickDataCheck($data, $keyField);
+        
+        if (!$hasData) {
+            $result = ['complete' => false, 'progress' => 0];
+            $this->sectionCompletionCache[$cacheKey] = $result;
+            return $result;
+        }
+
+        // Performance optimization: Light validation check for completion status
+        $hasErrors = $this->hasValidationErrors($sectionType);
+
+        // Performance optimization: Efficient progress calculation
+        $progress = $this->calculateProgressEfficiently($data, $config['columns'], $keyField);
+        $complete = !$hasErrors && $progress >= 100;
+
+        $result = ['complete' => $complete, 'progress' => $progress];
+        
+        // Cache the result
+        $this->sectionCompletionCache[$cacheKey] = $result;
+        $this->lastCacheUpdate = time();
+
+        return $result;
+    }
+    
+    /**
+     * Performance optimization: Quick data existence check
+     */
+    private function quickDataCheck($data, $keyField)
+    {
+        foreach ($data as $row) {
+            if (!empty($row[$keyField] ?? '')) {
+                return true;
+            }
+        }
+        return false;
+    }
+    
+    /**
+     * Performance optimization: Efficient progress calculation
+     */
+    private function calculateProgressEfficiently($data, $columns, $keyField)
+    {
+        $totalRequiredFields = 0;
+        $filledRequiredFields = 0;
+
+        foreach ($data as $row) {
+            if (!empty($row[$keyField])) { // Only count rows with key field filled
+                foreach ($columns as $column) {
+                    if ($column['required']) {
+                        $totalRequiredFields++;
+                        if (!empty($row[$column['key']])) {
+                            $filledRequiredFields++;
+                        }
+                    }
+                }
+            }
+        }
+
+        return $totalRequiredFields > 0 ? ($filledRequiredFields / $totalRequiredFields) * 100 : 0;
+    }
+    
+    /**
+     * Performance optimization: Quick validation error check
+     */
+    private function hasValidationErrors($sectionType)
+    {
+        return !empty($this->sectionErrors[$sectionType] ?? []);
+    }
+    
+    /**
+     * Performance optimization: Clear completion cache
+     */
+    private function clearCompletionCache()
+    {
+        $this->sectionCompletionCache = [];
+        $this->lastCacheUpdate = null;
+    }
+
+    /**
+     * Validate form before submission with comprehensive error checking
+     */
+    public function validateFormForSubmission()
+    {
+        $this->showValidationSummary = true;
+        $allErrors = $this->validateAllSections();
+        
+        if (!empty($allErrors)) {
+            // Flash comprehensive error message
+            $errorMessages = [];
+            foreach ($allErrors as $sectionTitle => $sectionErrors) {
+                $errorMessages[] = "<strong>{$sectionTitle}:</strong><br>• " . implode('<br>• ', $sectionErrors);
+            }
+            
+            session()->flash('error', 'Please fix the following validation errors before submitting:<br><br>' . implode('<br><br>', $errorMessages));
+            return false;
+        }
+        
+        return true;
+    }
+
+    /**
+     * Performance optimized auto-save with batch processing
+     */
+    public function autoSave()
+    {
+        // Performance optimization: Skip if already processing or no changes
+        if ($this->isProcessing || $this->autoSaveStatus === 'saving') {
+            return;
+        }
+        
+        $this->autoSaveStatus = 'saving';
+        $this->isProcessing = true;
+        
+        try {
+            // Performance optimization: Only save sections with changes
+            $this->saveChangedSectionsOnly();
+            $this->autoSaveStatus = 'saved';
+            
+            // Performance optimization: Light validation for auto-save
+            $this->validateChangedSectionsOnly();
+            
+            // Clear cache to force refresh on next access
+            $this->clearCompletionCache();
+            
+        } catch (\Exception $e) {
+            $this->autoSaveStatus = 'error';
+            \Log::error('Auto-save failed: ' . $e->getMessage());
+        } finally {
+            $this->isProcessing = false;
+        }
+    }
+    
+    /**
+     * Performance optimization: Save only sections with actual changes
+     */
+    private function saveChangedSectionsOnly()
+    {
+        // Check which sections have non-empty data and save only those
+        if ($this->hasDataChanges('kpi')) {
+            $this->saveKPIData();
+        }
+        
+        if ($this->hasDataChanges('competency')) {
+            $this->saveCompetencyData();
+        }
+        
+        if ($this->hasDataChanges('training')) {
+            $this->saveTrainingData();
+        }
+        
+        if ($this->isManager && $this->hasDataChanges('managerial')) {
+            $this->saveManagerialData();
+        }
+    }
+    
+    /**
+     * Performance optimization: Check if section has meaningful changes
+     */
+    private function hasDataChanges($sectionType)
+    {
+        $data = match($sectionType) {
+            'kpi' => $this->kpiData,
+            'competency' => $this->competencyData,
+            'training' => $this->trainingData,
+            'managerial' => $this->managerialData,
+            default => []
+        };
+        
+        $keyField = $this->getSectionKeyField($sectionType);
+        
+        // Check if any row has the key field filled
+        foreach ($data as $row) {
+            if (!empty($row[$keyField] ?? '')) {
+                return true;
+            }
+        }
+        
+        return false;
+    }
+    
+    /**
+     * Performance optimization: Validate only changed sections
+     */
+    private function validateChangedSectionsOnly()
+    {
+        $sectionsToValidate = [];
+        
+        if ($this->hasDataChanges('kpi')) $sectionsToValidate[] = 'kpi';
+        if ($this->hasDataChanges('competency')) $sectionsToValidate[] = 'competency';
+        if ($this->hasDataChanges('training')) $sectionsToValidate[] = 'training';
+        if ($this->isManager && $this->hasDataChanges('managerial')) $sectionsToValidate[] = 'managerial';
+        
+        foreach ($sectionsToValidate as $sectionType) {
+            $this->validateSection($sectionType);
+        }
+    }
+
+    /**
+     * Manual validation trigger for "Validate Form" button
+     */
+    public function runValidation()
+    {
+        $this->showValidationSummary = true;
+        $errors = $this->validateAllSections();
+        
+        if (empty($errors)) {
+            session()->flash('message', 'Validation passed! All sections are complete and properly filled.');
+        } else {
+            $errorCount = array_sum(array_map('count', $errors));
+            session()->flash('error', "Found {$errorCount} validation error(s). Please review the highlighted fields and error messages.");
+        }
+    }
+
+    /**
+     * Get overall progress across all sections
+     */
+    public function getOverallProgress()
+    {
+        $sections = ['kpi', 'competency', 'training'];
+        if ($this->isManager) {
+            $sections[] = 'managerial';
+        }
+
+        $totalProgress = 0;
+        $sectionCount = count($sections);
+
+        foreach ($sections as $sectionType) {
+            $status = $this->getSectionCompletionStatus($sectionType);
+            $totalProgress += $status['progress'];
+        }
+
+        return $sectionCount > 0 ? $totalProgress / $sectionCount : 0;
+    }
+
+    /**
+     * Get validation errors for a specific section
+     */
+    public function getValidationErrorsForSection($sectionType)
+    {
+        return $this->sectionErrors[$sectionType] ?? [];
+    }
+
+    public function render()
+    {
+        return view('livewire.appraisal-form');
+    }
+}

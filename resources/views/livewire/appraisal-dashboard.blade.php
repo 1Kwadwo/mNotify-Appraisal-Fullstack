@@ -72,6 +72,84 @@
             <p class="text-yellow-800">Please contact HR - no appraisal template is currently available.</p>
         </div>
     @endif
+
+    <!-- Goal Setting Section for Employees -->
+    @if($activeGoalTemplate && $activeGoalTemplate->isAvailableForSubmission())
+        @php
+            $userGoal = $userGoals->where('goal_template_id', $activeGoalTemplate->id)->first();
+        @endphp
+        
+        <div class="bg-gradient-to-r from-blue-50 to-blue-100 border border-blue-200 rounded-lg p-8 text-center mt-6">
+            <div class="max-w-md mx-auto">
+                <div class="w-16 h-16 bg-blue-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <svg class="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-8.293l-3-3a1 1 0 00-1.414 1.414L10.586 9.5 9.293 8.207a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4a1 1 0 00-1.414-1.414L11 9.586z" clip-rule="evenodd"/>
+                    </svg>
+                </div>
+                <h2 class="text-2xl font-bold text-blue-900 mb-2">
+                    @if($userGoal && $userGoal->status === 'submitted')
+                        Goals Submitted Successfully
+                    @elseif($userGoal && $userGoal->status === 'draft')
+                        Continue Your Goal Setting
+                    @else
+                        Set Your Quarterly Goals
+                    @endif
+                </h2>
+                <p class="text-blue-700 mb-6">{{ $activeGoalTemplate->name }} ({{ $activeGoalTemplate->period }})</p>
+                
+                @if($userGoal && $userGoal->status === 'submitted')
+                    <div class="bg-green-100 border border-green-300 rounded-lg p-4 mb-4">
+                        <p class="text-green-800 font-medium">✅ Goals submitted on {{ $userGoal->submitted_at->format('M d, Y') }}</p>
+                        <p class="text-green-700 text-sm">HR will review your goals and provide feedback.</p>
+                    </div>
+                    <button wire:click="accessGoalForm" 
+                            class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-semibold">
+                        View Submitted Goals
+                    </button>
+                @else
+                    <button wire:click="accessGoalForm" 
+                            class="bg-blue-600 hover:bg-blue-700 text-white px-8 py-4 rounded-lg font-semibold text-lg shadow-lg transition-all transform hover:scale-105">
+                        <svg class="w-6 h-6 inline mr-3" fill="currentColor" viewBox="0 0 20 20">
+                            @if($userGoal && $userGoal->status === 'draft')
+                                <path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd"/>
+                            @else
+                                <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"/>
+                            @endif
+                        </svg>
+                        @if($userGoal && $userGoal->status === 'draft')
+                            Continue Goal Setting
+                        @else
+                            Start Goal Setting
+                        @endif
+                    </button>
+                @endif
+                
+                <p class="text-sm text-blue-600 mt-4">
+                    Deadline: {{ $activeGoalTemplate->deadline->format('M d, Y H:i') }}
+                    @if($activeGoalTemplate->deadline->diffInDays(now()) <= 3)
+                        <span class="text-red-600 font-medium">⚠️ Due soon!</span>
+                    @endif
+                </p>
+                
+                @if($activeGoalTemplate->instructions)
+                    <div class="mt-4 text-left bg-white rounded-lg p-4 border border-blue-200">
+                        <h4 class="font-semibold text-blue-900 mb-2">Instructions:</h4>
+                        <p class="text-sm text-blue-800">{{ $activeGoalTemplate->instructions }}</p>
+                    </div>
+                @endif
+            </div>
+        </div>
+    @elseif($activeGoalTemplate && $activeGoalTemplate->isExpired())
+        <div class="bg-red-50 border border-red-200 rounded-lg p-6 text-center mt-6">
+            <div class="w-12 h-12 bg-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
+                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
+                </svg>
+            </div>
+            <h3 class="text-lg font-semibold text-red-900 mb-2">Goal Setting Period Ended</h3>
+            <p class="text-red-700">{{ $activeGoalTemplate->name }} deadline has passed ({{ $activeGoalTemplate->deadline->format('M d, Y') }})</p>
+        </div>
+    @endif
 @else
     <!-- Non-Employee Dashboard -->
     <div class="space-y-6">
@@ -109,15 +187,20 @@
                                     {{ ucfirst(str_replace('_', ' ', $appraisal->status)) }}
                                 </span>
                             </div>
-                            @if(auth()->user()->isHR() && $appraisal->status === 'manager_review')
+                            @if(auth()->user()->isHR() && $appraisal->status === 'hr_review')
                                 <a href="{{ route('appraisals.hrReview', $appraisal->id) }}" 
                                    class="bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
                                     HR Review →
                                 </a>
-                            @elseif(auth()->user()->isCEO() && $appraisal->status === 'hr_review')
+                            @elseif(auth()->user()->isCEO() && $appraisal->status === 'ceo_review')
                                 <a href="{{ route('appraisals.ceoReview', $appraisal->id) }}" 
                                    class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
-                                    CEO Approve →
+                                    CEO Review →
+                                </a>
+                            @elseif(auth()->user()->isManager() && $appraisal->status === 'submitted')
+                                <a href="{{ route('appraisals.show', $appraisal->id) }}" 
+                                   class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                                    Manager Review →
                                 </a>
                             @else
                                 <a href="{{ route('appraisals.show', $appraisal->id) }}" 

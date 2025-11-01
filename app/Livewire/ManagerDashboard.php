@@ -26,6 +26,12 @@ class ManagerDashboard extends Component
     {
         $user = Auth::user();
         
+        \Log::info('Manager Dashboard Loading Data', [
+            'manager_id' => $user->id,
+            'manager_name' => $user->name,
+            'manager_email' => $user->email
+        ]);
+        
         // Get manager's own appraisals
         $this->myAppraisals = Appraisal::where('user_id', $user->id)
             ->with(['template'])
@@ -38,6 +44,18 @@ class ManagerDashboard extends Component
             ->with(['user', 'template'])
             ->orderBy('updated_at', 'desc')
             ->get();
+
+        \Log::info('Manager Dashboard Pending Reviews', [
+            'manager_id' => $user->id,
+            'pending_count' => $this->pendingReviews->count(),
+            'pending_reviews' => $this->pendingReviews->map(function($review) {
+                return [
+                    'id' => $review->id,
+                    'employee' => $review->user->name,
+                    'status' => $review->status
+                ];
+            })
+        ]);
 
         // Get all team appraisals (for overview)
         $this->teamAppraisals = Appraisal::where('manager_id', $user->id)
@@ -73,6 +91,12 @@ class ManagerDashboard extends Component
                 ];
             })
         ];
+    }
+
+    public function refreshData()
+    {
+        $this->loadManagerData();
+        session()->flash('message', 'Dashboard refreshed successfully!');
     }
 
     public function createAppraisal()

@@ -12,6 +12,6 @@
         <livewire:alert-banner />
     </div>
     
-    <livewire:h-r-dashboard />
+    <livewire:h-r-dashboard :tab="$tab ?? 'analytics'" />
 </div>
 @endsection

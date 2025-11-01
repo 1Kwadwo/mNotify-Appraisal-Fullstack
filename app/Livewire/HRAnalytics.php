@@ -86,7 +86,7 @@ class HRAnalytics extends Component
         $totalEmployees = User::whereIn('role', ['employee', 'manager'])->count();
         $totalAppraisals = $appraisals->count();
         $completedAppraisals = $appraisals->where('status', 'completed')->count();
-        $pendingReviews = $appraisals->whereIn('status', ['submitted', 'manager_review', 'hr_review'])->count();
+        $pendingReviews = $appraisals->whereIn('status', ['submitted', 'hr_review'])->count();
         
         return [
             'total_employees' => $totalEmployees,
@@ -106,7 +106,6 @@ class HRAnalytics extends Component
         return [
             'draft' => $statusCounts->get('draft', 0),
             'submitted' => $statusCounts->get('submitted', 0),
-            'manager_review' => $statusCounts->get('manager_review', 0),
             'hr_review' => $statusCounts->get('hr_review', 0),
             'completed' => $statusCounts->get('completed', 0)
         ];
@@ -155,7 +154,7 @@ class HRAnalytics extends Component
     private function calculateTimelineAnalysis($appraisals)
     {
         $overdue = $appraisals->filter(function($appraisal) {
-            return in_array($appraisal->status, ['submitted', 'manager_review']) && 
+            return in_array($appraisal->status, ['submitted', 'hr_review']) && 
                    $appraisal->updated_at && $appraisal->updated_at < Carbon::now()->subDays(7);
         });
 
@@ -193,14 +192,14 @@ class HRAnalytics extends Component
             ->sortDesc();
 
         // HR review bottlenecks
-        $hrBottlenecks = $appraisals->where('status', 'manager_review')
+        $hrBottlenecks = $appraisals->where('status', 'hr_review')
             ->where('updated_at', '<', Carbon::now()->subDays(3))
             ->count();
 
         return [
             'manager_bottlenecks' => $managerBottlenecks->take(5),
             'hr_bottlenecks' => $hrBottlenecks,
-            'total_stuck' => $appraisals->whereIn('status', ['submitted', 'manager_review'])
+            'total_stuck' => $appraisals->whereIn('status', ['submitted', 'hr_review'])
                 ->where('updated_at', '<', Carbon::now()->subDays(7))->count()
         ];
     }

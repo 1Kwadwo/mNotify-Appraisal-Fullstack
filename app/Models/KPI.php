@@ -21,6 +21,7 @@ class KPI extends Model
         'weightage', // percentage 0-100 (new Excel format)
         'rating', // 1-5 scale (self rating)
         'manager_rating', // 1-5 scale (manager rating)
+        'ceo_rating', // 1-5 scale (CEO rating)
         'score',
         'max_score',
     ];
@@ -32,6 +33,7 @@ class KPI extends Model
         'max_score' => 'decimal:2',
         'rating' => 'integer',
         'manager_rating' => 'integer',
+        'ceo_rating' => 'integer',
     ];
 
     // Custom mutators to handle empty strings

@@ -19,6 +19,15 @@ class UserSeeder extends Seeder
             'department' => 'Executive',
         ]);
 
+        // Create Roland CEO (mentioned in API documentation)
+        $roland = User::create([
+            'name' => 'Roland CEO',
+            'email' => 'roland@mnotify.com',
+            'password' => Hash::make('password'),
+            'role' => 'ceo',
+            'department' => 'Executive',
+        ]);
+
         // Create HR
         $hr = User::create([
             'name' => 'Jane HR',
@@ -44,6 +53,16 @@ class UserSeeder extends Seeder
             'password' => Hash::make('password'),
             'role' => 'manager',
             'department' => 'Marketing Department',
+            'manager_id' => $ceo->id,
+        ]);
+
+        // Create Tutu Manager (mentioned in API documentation)
+        $tutu = User::create([
+            'name' => 'Tutu Manager',
+            'email' => 'tutu@mnotify.com',
+            'password' => Hash::make('password'),
+            'role' => 'manager',
+            'department' => 'Operations Department',
             'manager_id' => $ceo->id,
         ]);
 
@@ -73,6 +92,16 @@ class UserSeeder extends Seeder
             'role' => 'employee',
             'department' => 'Marketing Department',
             'manager_id' => $manager2->id,
+        ]);
+
+        // Create Thomas Employee (mentioned in API documentation)
+        User::create([
+            'name' => 'Thomas Employee',
+            'email' => 'thomas@mnotify.com',
+            'password' => Hash::make('password'),
+            'role' => 'employee',
+            'department' => 'Tech Department',
+            'manager_id' => $manager1->id,
         ]);
     }
 }

@@ -8,10 +8,10 @@ use Symfony\Component\HttpFoundation\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 
-class CheckRole
+class CheckRole 
 {
     /**
-     * Handle an incoming request.
+     * Handle an incoming request. 
      *
      * @param  \Illuminate\Http\Request  $request
      * @param  \Closure  $next

@@ -21,6 +21,7 @@ class ManagerialSkill extends Model
         'self_rating', // 1-5 scale (self rating)
         'rating', // legacy self rating field
         'manager_rating', // manager's rating
+        'ceo_rating', // 1-5 scale (CEO rating)
     ];
 
     protected $casts = [
@@ -29,7 +30,38 @@ class ManagerialSkill extends Model
         'self_rating' => 'integer',
         'rating' => 'integer',
         'manager_rating' => 'integer',
+        'ceo_rating' => 'integer',
     ];
+
+    protected static function boot()
+    {
+        parent::boot();
+        
+        // When creating/updating, sync new format fields to legacy fields for compatibility
+        static::saving(function ($model) {
+            // If using new format, populate legacy fields
+            if ($model->skill && !$model->competency) {
+                $model->competency = $model->skill;
+            }
+            if ($model->self_assessment && !$model->assessment_of_performance) {
+                $model->assessment_of_performance = $model->self_assessment;
+            }
+            if ($model->self_rating && !$model->rating) {
+                $model->rating = $model->self_rating;
+            }
+            
+            // If using legacy format, populate new fields
+            if ($model->competency && !$model->skill) {
+                $model->skill = $model->competency;
+            }
+            if ($model->assessment_of_performance && !$model->self_assessment) {
+                $model->self_assessment = $model->assessment_of_performance;
+            }
+            if ($model->rating && !$model->self_rating) {
+                $model->self_rating = $model->rating;
+            }
+        });
+    }
 
     // Custom mutators to handle empty strings
     public function setWeightageAttribute($value)

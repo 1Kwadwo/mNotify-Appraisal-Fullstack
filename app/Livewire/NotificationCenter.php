@@ -85,9 +85,7 @@ class NotificationCenter extends Component
             $this->addHRNotifications($user);
         }
 
-        if ($user->isCEO()) {
-            $this->addCEONotifications($user);
-        }
+
     }
 
     private function addEmployeeNotifications($user)
@@ -113,7 +111,7 @@ class NotificationCenter extends Component
 
         // Submitted appraisals status
         $submittedAppraisals = Appraisal::where('user_id', $user->id)
-            ->whereIn('status', ['submitted', 'manager_review'])
+            ->whereIn('status', ['submitted', 'ceo_review', 'hr_review'])
             ->count();
 
         if ($submittedAppraisals > 0) {
@@ -192,7 +190,7 @@ class NotificationCenter extends Component
     private function addHRNotifications($user)
     {
         // Pending HR reviews
-        $pendingHRReviews = Appraisal::where('status', 'manager_review')->count();
+        $pendingHRReviews = Appraisal::where('status', 'hr_review')->count();
 
         if ($pendingHRReviews > 0) {
             $this->notifications[] = [
@@ -208,7 +206,7 @@ class NotificationCenter extends Component
         }
 
         // System statistics
-        $totalActiveAppraisals = Appraisal::whereIn('status', ['draft', 'submitted', 'manager_review', 'hr_review'])->count();
+        $totalActiveAppraisals = Appraisal::whereIn('status', ['draft', 'submitted', 'ceo_review', 'hr_review'])->count();
         
         if ($totalActiveAppraisals > 0) {
             $this->notifications[] = [
@@ -220,43 +218,6 @@ class NotificationCenter extends Component
                 'action_url' => route('dashboard'),
                 'priority' => 'low',
                 'created_at' => Carbon::now()->subHours(6)
-            ];
-        }
-    }
-
-    private function addCEONotifications($user)
-    {
-        // Pending CEO approvals
-        $pendingCEOApprovals = Appraisal::where('status', 'hr_review')->count();
-
-        if ($pendingCEOApprovals > 0) {
-            $this->notifications[] = [
-                'type' => 'urgent',
-                'icon' => 'star',
-                'title' => 'CEO Approval Required',
-                'message' => "There are {$pendingCEOApprovals} appraisal(s) awaiting your final approval.",
-                'action' => 'Approve Now',
-                'action_url' => route('dashboard'),
-                'priority' => 'urgent',
-                'created_at' => Carbon::now()->subHours(2)
-            ];
-        }
-
-        // Company performance overview
-        $completedThisMonth = Appraisal::where('status', 'completed')
-            ->where('completed_at', '>', Carbon::now()->startOfMonth())
-            ->count();
-
-        if ($completedThisMonth > 0) {
-            $this->notifications[] = [
-                'type' => 'success',
-                'icon' => 'trending-up',
-                'title' => 'Monthly Performance Update',
-                'message' => "{$completedThisMonth} appraisals completed this month.",
-                'action' => 'View Analytics',
-                'action_url' => route('dashboard'),
-                'priority' => 'medium',
-                'created_at' => Carbon::now()->subHours(12)
             ];
         }
     }

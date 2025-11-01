@@ -27,12 +27,12 @@
                 <p class="text-2xl font-bold text-green-600">{{ \App\Models\Appraisal::where('status', 'completed')->count() }}</p>
             </div>
             <div class="bg-purple-50 p-4 rounded-lg">
-                <h3 class="font-semibold text-purple-900">Awaiting CEO Approval</h3>
-                <p class="text-2xl font-bold text-purple-600">{{ \App\Models\Appraisal::where('status', 'hr_review')->count() }}</p>
+                <h3 class="font-semibold text-purple-900">Awaiting CEO Review</h3>
+                <p class="text-2xl font-bold text-purple-600">{{ \App\Models\Appraisal::where('status', 'ceo_review')->count() }}</p>
             </div>
             <div class="bg-orange-50 p-4 rounded-lg">
                 <h3 class="font-semibold text-orange-900">In Progress</h3>
-                <p class="text-2xl font-bold text-orange-600">{{ \App\Models\Appraisal::whereIn('status', ['submitted', 'manager_review'])->count() }}</p>
+                <p class="text-2xl font-bold text-orange-600">{{ \App\Models\Appraisal::whereIn('status', ['submitted', 'hr_review'])->count() }}</p>
             </div>
         </div>
         
@@ -44,7 +44,7 @@
             </div>
             <div class="bg-gray-50 p-3 rounded-lg">
                 <h4 class="font-medium text-gray-700">Pending HR Review</h4>
-                <p class="text-lg font-bold text-gray-600">{{ \App\Models\Appraisal::where('status', 'manager_review')->count() }}</p>
+                <p class="text-lg font-bold text-gray-600">{{ \App\Models\Appraisal::where('status', 'hr_review')->count() }}</p>
             </div>
             <div class="bg-gray-50 p-3 rounded-lg">
                 <h4 class="font-medium text-gray-700">Draft Appraisals</h4>

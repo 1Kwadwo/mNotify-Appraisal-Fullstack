@@ -12,9 +12,12 @@ class Competency extends Model
         'competency_name', // new Excel format field
         'description',
         'assessment_of_performance', // self assessment text
+        'self_assessment', // alias for assessment_of_performance
         'weightage', // percentage 0-100
         'rating', // 1-5 scale (self rating)
+        'self_rating', // alias for rating
         'manager_rating', // manager's rating
+        'ceo_rating', // 1-5 scale (CEO rating)
         'weight', // legacy field
         'score',
         'max_score',
@@ -24,6 +27,7 @@ class Competency extends Model
         'weightage' => 'decimal:2',
         'rating' => 'integer',
         'manager_rating' => 'integer',
+        'ceo_rating' => 'integer',
         'weight' => 'decimal:2',
         'score' => 'decimal:2',
         'max_score' => 'decimal:2',

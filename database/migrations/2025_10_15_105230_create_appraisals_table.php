@@ -28,6 +28,8 @@ return new class extends Migration
             $table->enum('status', [
                 'draft',
                 'submitted',
+                'under_review',
+                'returned',
                 'manager_review',
                 'hr_review',
                 'ceo_review',

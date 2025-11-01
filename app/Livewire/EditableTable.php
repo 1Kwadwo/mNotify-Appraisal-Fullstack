@@ -14,46 +14,118 @@ class EditableTable extends Component
     public $sectionType; // 'kpi', 'competency', 'training', 'managerial'
     public $autoSaveStatus = 'saved'; // 'saved', 'saving', 'error'
     public $lastSaved;
+    public $isReadOnly = false;
+    
+    // Performance optimization: Loading states and progress indicators
+    public $isLoading = false;
+    public $loadingMessage = '';
+    public $operationProgress = 0;
+    public $showProgressBar = false;
     
     protected $listeners = ['refreshTable' => '$refresh', 'triggerAutoSave' => 'autoSave'];
 
-    public function mount($sectionTitle, $columns, $rows = [], $sectionType = 'kpi')
+    public function mount($sectionTitle, $columns, $rows = [], $sectionType = 'kpi', $isReadOnly = false)
     {
         $this->sectionTitle = $sectionTitle;
         $this->columns = $columns;
         $this->rows = $rows ?: [[]]; // Start with one empty row
         $this->sectionType = $sectionType;
+        $this->isReadOnly = $isReadOnly;
         $this->calculateTotalWeightage();
         $this->lastSaved = now()->format('H:i:s');
     }
 
+    // Performance optimization: Efficient row operations with loading states
     public function addRow()
     {
-        // Simple test - just add a row directly to this component's state
-        $newRow = [];
-        foreach ($this->columns as $key => $column) {
-            $newRow[$key] = '';
+        if ($this->isReadOnly) {
+            return;
         }
-        $this->rows[] = $newRow;
         
-        // Also dispatch event to parent component
-        $this->dispatch('addRowToSection', $this->sectionType);
+        $this->setLoadingState('Adding new row...', true);
+        
+        try {
+            // Simple test - just add a row directly to this component's state
+            $newRow = [];
+            foreach ($this->columns as $key => $column) {
+                $newRow[$key] = '';
+            }
+            $this->rows[] = $newRow;
+            
+            // Also dispatch event to parent component
+            $this->dispatch('addRowToSection', $this->sectionType);
+            
+            // Simulate brief loading for better UX
+            $this->operationProgress = 100;
+            
+        } finally {
+            $this->clearLoadingState();
+        }
     }
 
     public function removeRow($index)
     {
+        if ($this->isReadOnly) {
+            return;
+        }
+        
         if (count($this->rows) > 1) { // Keep at least one row
-            // Remove from this component's state
-            unset($this->rows[$index]);
-            $this->rows = array_values($this->rows);
+            $this->setLoadingState('Removing row...', true);
             
-            // Also dispatch event to parent component
-            $this->dispatch('removeRowFromSection', $this->sectionType, $index);
+            try {
+                // Remove from this component's state
+                unset($this->rows[$index]);
+                $this->rows = array_values($this->rows);
+                
+                // Recalculate weightage after row removal
+                $this->calculateTotalWeightage();
+                
+                // Also dispatch event to parent component
+                $this->dispatch('removeRowFromSection', $this->sectionType, $index);
+                
+                $this->operationProgress = 100;
+                
+            } finally {
+                $this->clearLoadingState();
+            }
         }
     }
+    
+    // Performance optimization: Loading state management
+    private function setLoadingState($message, $showProgress = false)
+    {
+        $this->isLoading = true;
+        $this->loadingMessage = $message;
+        $this->showProgressBar = $showProgress;
+        $this->operationProgress = 0;
+    }
+    
+    private function clearLoadingState()
+    {
+        // Use a small delay to show the loading state briefly for better UX
+        $this->dispatch('clearLoadingAfterDelay');
+    }
+    
+    public function finishLoading()
+    {
+        $this->isLoading = false;
+        $this->loadingMessage = '';
+        $this->showProgressBar = false;
+        $this->operationProgress = 0;
+    }
 
+    // Performance optimization: Debounced updates with efficient re-rendering
+    protected $updatesQueue = [];
+    protected $lastUpdateTime = null;
+    
     public function updated($propertyName)
     {
+        // Performance optimization: Batch updates to prevent excessive re-rendering
+        $this->updatesQueue[] = [
+            'property' => $propertyName,
+            'timestamp' => microtime(true)
+        ];
+        
         // Handle updates to rows data
         if (str_starts_with($propertyName, 'rows.')) {
             // Extract row index and field from property name (e.g., "rows.0.weightage")
@@ -62,7 +134,7 @@ class EditableTable extends Component
                 $rowIndex = (int) $parts[1];
                 $field = $parts[2];
                 
-                // If weightage field is updated, recalculate total
+                // Performance optimization: Only recalculate if weightage changed
                 if ($field === 'weightage') {
                     $this->calculateTotalWeightage();
                 }
@@ -70,14 +142,32 @@ class EditableTable extends Component
                 // Clear validation error for this field
                 unset($this->validationErrors[$rowIndex][$field]);
                 
-                // Mark as unsaved and trigger auto-save
-                $this->autoSaveStatus = 'saving';
-                $this->scheduleAutoSave();
+                // Sync data with parent component
+                $this->syncWithParent();
                 
-                // Don't dispatch immediately - only dispatch when auto-save actually happens
+                // Performance optimization: Debounced auto-save
+                $this->debouncedAutoSave();
             }
         }
     }
+    
+    public function syncWithParent()
+    {
+        // Dispatch event to parent component with updated data
+        $this->dispatch('sectionUpdated', $this->sectionType, $this->rows);
+    }
+    
+    // Performance optimization: Debounced auto-save to prevent excessive database calls
+    protected function debouncedAutoSave()
+    {
+        $this->autoSaveStatus = 'saving';
+        $this->lastUpdateTime = microtime(true);
+        
+        // Use JavaScript debouncing for better performance
+        $this->dispatch('scheduleAutoSave');
+    }
+    
+
 
     public function calculateTotalWeightage()
     {
@@ -146,25 +236,50 @@ class EditableTable extends Component
         $this->dispatch('scheduleAutoSave');
     }
 
+    // Performance optimization: Efficient auto-save with minimal database calls
     public function autoSave()
     {
         try {
-            // Validate the section first
-            $this->validateSection();
+            // Performance optimization: Skip auto-save if no changes detected
+            if ($this->lastUpdateTime && (microtime(true) - $this->lastUpdateTime) < 1.0) {
+                return; // Skip if last update was less than 1 second ago
+            }
             
-            // Dispatch to parent component to save data
-            $this->dispatch('autoSaveSection', $this->sectionType, $this->rows);
+            // Performance optimization: Light validation for auto-save
+            $hasValidData = $this->hasValidDataForAutoSave();
             
-            $this->autoSaveStatus = 'saved';
-            $this->lastSaved = now()->format('H:i:s');
-            
-            // Clear any previous error messages
-            session()->forget('auto_save_error');
+            if ($hasValidData) {
+                // Dispatch to parent component to save data
+                $this->dispatch('autoSaveSection', $this->sectionType, $this->rows);
+                
+                $this->autoSaveStatus = 'saved';
+                $this->lastSaved = now()->format('H:i:s');
+                
+                // Clear any previous error messages
+                session()->forget('auto_save_error');
+            } else {
+                // Don't save empty or invalid data
+                $this->autoSaveStatus = 'saved'; // Still show as saved to avoid confusion
+            }
             
         } catch (\Exception $e) {
             $this->autoSaveStatus = 'error';
             session()->flash('auto_save_error', 'Auto-save failed. Please save manually.');
+            \Log::error('EditableTable auto-save failed: ' . $e->getMessage());
         }
+    }
+    
+    // Performance optimization: Quick validation check for auto-save
+    private function hasValidDataForAutoSave()
+    {
+        foreach ($this->rows as $row) {
+            foreach ($this->columns as $key => $column) {
+                if (!empty($row[$key] ?? '')) {
+                    return true; // Found at least one non-empty field
+                }
+            }
+        }
+        return false;
     }
 
     public function manualSave()

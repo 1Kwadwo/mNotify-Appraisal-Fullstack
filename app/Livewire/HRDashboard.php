@@ -9,11 +9,13 @@ class HRDashboard extends Component
 {
     public $activeTab = 'analytics';
 
-    public function mount()
+    public function mount($tab = 'analytics')
     {
         if (!Auth::user()->isHR()) {
             abort(403, 'Access denied. HR role required.');
         }
+        
+        $this->activeTab = $tab;
     }
 
     public function switchTab($tab)

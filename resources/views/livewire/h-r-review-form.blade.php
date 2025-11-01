@@ -27,33 +27,323 @@
 
     <!-- Performance Summary -->
     <div class="bg-gradient-to-r from-blue-50 to-purple-50 border border-blue-200 rounded-lg p-6 mb-8">
-        <h2 class="text-xl font-semibold text-blue-900 mb-4">Performance Summary</h2>
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <h2 class="text-xl font-semibold text-blue-900 mb-4">Performance Score Summary</h2>
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
             <div class="bg-white rounded p-4 text-center">
                 <h3 class="font-medium text-gray-700">KPI Score</h3>
-                <p class="text-2xl font-bold text-blue-600">{{ number_format($appraisal->kpi_score ?? 0, 1) }}/5.0</p>
-                <p class="text-xs text-gray-500">{{ $appraisal->user->isManager() ? '45%' : '60%' }} weight</p>
+                <p class="text-2xl font-bold text-orange-600">{{ number_format($this->calculateSectionScore($appraisal->kpis, 'manager_rating'), 2) }}/5</p>
+                <p class="text-xs text-gray-500">{{ $appraisal->managerialSkills->count() > 0 ? '45%' : '60%' }} weight</p>
             </div>
             <div class="bg-white rounded p-4 text-center">
                 <h3 class="font-medium text-gray-700">Competency Score</h3>
-                <p class="text-2xl font-bold text-green-600">{{ number_format($appraisal->competency_score ?? 0, 1) }}/5.0</p>
-                <p class="text-xs text-gray-500">{{ $appraisal->user->isManager() ? '30%' : '40%' }} weight</p>
+                <p class="text-2xl font-bold text-green-600">{{ number_format($this->calculateSectionScore($appraisal->competencies, 'manager_rating'), 2) }}/5</p>
+                <p class="text-xs text-gray-500">{{ $appraisal->managerialSkills->count() > 0 ? '30%' : '40%' }} weight</p>
             </div>
-            @if($appraisal->user->isManager() && $appraisal->managerial_score)
+            @if($appraisal->managerialSkills->count() > 0)
                 <div class="bg-white rounded p-4 text-center">
                     <h3 class="font-medium text-gray-700">Managerial Score</h3>
-                    <p class="text-2xl font-bold text-purple-600">{{ number_format($appraisal->managerial_score, 1) }}/5.0</p>
+                    <p class="text-2xl font-bold text-indigo-600">{{ number_format($this->calculateSectionScore($appraisal->managerialSkills, 'manager_rating'), 2) }}/5</p>
                     <p class="text-xs text-gray-500">25% weight</p>
                 </div>
             @endif
             <div class="bg-white rounded p-4 text-center">
-                <h3 class="font-medium text-gray-700">Total Score</h3>
-                <p class="text-3xl font-bold text-indigo-600">{{ number_format($appraisal->total_score ?? 0, 1) }}/5.0</p>
+                <h3 class="font-medium text-gray-700">Manager Total</h3>
+                <p class="text-2xl font-bold text-blue-600">{{ number_format($appraisal->manager_score ?? 0, 2) }}/5</p>
+                <p class="text-xs text-gray-500">Manager Assessment</p>
+            </div>
+            <div class="bg-white rounded p-4 text-center">
+                <h3 class="font-medium text-gray-700">Final Score</h3>
+                <p class="text-3xl font-bold text-purple-600">{{ number_format($appraisal->hr_final_score ?? $appraisal->total_score ?? 0, 2) }}/5</p>
                 @php $performance = $this->getPerformanceLevel(); @endphp
                 <p class="text-xs text-{{ $performance['color'] }}-600 font-medium">{{ $performance['level'] }}</p>
             </div>
         </div>
     </div>
+
+    <!-- CEO Assessment Summary -->
+    @if($appraisal->ceo_overall_rating || $appraisal->ceo_comments)
+    <div class="bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-200 rounded-lg p-6 mb-8">
+        <h2 class="text-xl font-semibold text-purple-900 mb-4">CEO Assessment & Recommendations</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- CEO Rating & Recommendation -->
+            <div class="bg-white rounded-lg p-4">
+                <h3 class="font-semibold text-purple-900 mb-3">Executive Assessment</h3>
+                <div class="space-y-2">
+                    <div class="flex justify-between">
+                        <span class="text-gray-700">CEO Overall Rating:</span>
+                        <span class="font-bold text-purple-600">{{ $appraisal->ceo_overall_rating ?? 'N/A' }}/5</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-700">Recommendation:</span>
+                        <span class="font-medium text-purple-800 capitalize">
+                            {{ str_replace('_', ' ', $appraisal->performance_recommendation ?? 'N/A') }}
+                        </span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-700">Reviewed By:</span>
+                        <span class="text-gray-600">CEO</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CEO Comments -->
+            <div class="bg-white rounded-lg p-4">
+                <h3 class="font-semibold text-purple-900 mb-3">CEO Feedback</h3>
+                <div class="space-y-3">
+                    <div>
+                        <label class="text-sm font-medium text-gray-700">Comments:</label>
+                        <p class="text-sm text-gray-800 mt-1 bg-gray-50 p-2 rounded">
+                            {{ $appraisal->ceo_comments ?? 'No comments provided' }}
+                        </p>
+                    </div>
+                    @if($appraisal->strategic_notes)
+                    <div>
+                        <label class="text-sm font-medium text-gray-700">Strategic Notes:</label>
+                        <p class="text-sm text-gray-800 mt-1 bg-gray-50 p-2 rounded">
+                            {{ $appraisal->strategic_notes }}
+                        </p>
+                    </div>
+                    @endif
+                </div>
+            </div>
+        </div>
+    </div>
+    @endif
+
+    <!-- Part A: KPIs Review Data -->
+    <div class="bg-white rounded-lg shadow-md mb-8">
+        <div class="px-6 py-4 border-b border-gray-200 bg-orange-50">
+            <div class="flex justify-between items-center">
+                <h2 class="text-xl font-semibold text-orange-800">Part A: Key Performance Indicators</h2>
+                <div class="text-sm text-gray-600">
+                    Total Weightage: <span class="font-semibold {{ $this->getKpiWeightageTotal() == 100 ? 'text-green-600' : 'text-red-600' }}">{{ $this->getKpiWeightageTotal() }}%</span>
+                </div>
+            </div>
+        </div>
+        
+        @if($appraisal->kpis->count() > 0)
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-r">Objective</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-r">Key Results</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-r">Assessment</th>
+                            <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-r">Weight (%)</th>
+                            <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-r">Employee</th>
+                            <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-r">Manager</th>
+                            <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">CEO</th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                        @foreach($appraisal->kpis as $index => $kpi)
+                            <tr class="{{ $index % 2 == 0 ? 'bg-white' : 'bg-gray-50' }}">
+                                <td class="px-4 py-4 text-sm text-gray-900 border-r max-w-xs">
+                                    <div class="break-words">{{ $kpi->objective ?? $kpi->name ?? 'N/A' }}</div>
+                                </td>
+                                <td class="px-4 py-4 text-sm text-gray-900 border-r max-w-xs">
+                                    <div class="break-words">{{ $kpi->key_results ?? 'N/A' }}</div>
+                                </td>
+                                <td class="px-4 py-4 text-sm text-gray-900 border-r max-w-xs">
+                                    <div class="break-words">{{ $kpi->assessment_of_performance ?? 'N/A' }}</div>
+                                </td>
+                                <td class="px-4 py-4 text-sm text-center border-r">
+                                    <span class="font-semibold">{{ $kpi->weightage ?? $kpi->weight ?? 0 }}%</span>
+                                </td>
+                                <td class="px-4 py-4 text-sm text-center border-r">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                        {{ $kpi->rating ?? 'N/A' }}/5
+                                    </span>
+                                </td>
+                                <td class="px-4 py-4 text-sm text-center border-r">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
+                                        {{ $kpi->manager_rating ?? 'N/A' }}/5
+                                    </span>
+                                </td>
+                                <td class="px-4 py-4 text-sm text-center">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
+                                        {{ $kpi->ceo_rating ?? 'N/A' }}/5
+                                    </span>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @else
+            <div class="p-6 text-center text-gray-500">No KPIs found for this appraisal.</div>
+        @endif
+    </div>
+
+    <!-- Part B: Competencies Review Data -->
+    <div class="bg-white rounded-lg shadow-md mb-8">
+        <div class="px-6 py-4 border-b border-gray-200 bg-green-50">
+            <div class="flex justify-between items-center">
+                <h2 class="text-xl font-semibold text-green-800">Part B: Competencies</h2>
+                <div class="text-sm text-gray-600">
+                    Total Weightage: <span class="font-semibold {{ $this->getCompetencyWeightageTotal() == 100 ? 'text-green-600' : 'text-red-600' }}">{{ $this->getCompetencyWeightageTotal() }}%</span>
+                </div>
+            </div>
+        </div>
+        
+        @if($appraisal->competencies->count() > 0)
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-r">Competency</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-r">Description</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-r">Self Assessment</th>
+                            <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-r">Weight (%)</th>
+                            <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-r">Employee</th>
+                            <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Manager</th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                        @foreach($appraisal->competencies as $index => $competency)
+                            <tr class="{{ $index % 2 == 0 ? 'bg-white' : 'bg-gray-50' }}">
+                                <td class="px-4 py-4 text-sm text-gray-900 border-r max-w-xs">
+                                    <div class="break-words">{{ $competency->competency_name ?? $competency->name ?? 'N/A' }}</div>
+                                </td>
+                                <td class="px-4 py-4 text-sm text-gray-900 border-r max-w-xs">
+                                    <div class="break-words">{{ $competency->description ?? 'N/A' }}</div>
+                                </td>
+                                <td class="px-4 py-4 text-sm text-gray-900 border-r max-w-xs">
+                                    <div class="break-words">{{ $competency->assessment_of_performance ?? 'N/A' }}</div>
+                                </td>
+                                <td class="px-4 py-4 text-sm text-center border-r">
+                                    <span class="font-semibold">{{ $competency->weightage ?? $competency->weight ?? 0 }}%</span>
+                                </td>
+                                <td class="px-4 py-4 text-sm text-center border-r">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                        {{ $competency->rating ?? 'N/A' }}/5
+                                    </span>
+                                </td>
+                                <td class="px-4 py-4 text-sm text-center">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                        {{ $competency->manager_rating ?? 'N/A' }}/5
+                                    </span>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @else
+            <div class="p-6 text-center text-gray-500">No competencies found for this appraisal.</div>
+        @endif
+    </div>
+
+    <!-- Part C: Training & Development Needs -->
+    <div class="bg-white rounded-lg shadow-md mb-8">
+        <div class="px-6 py-4 border-b border-gray-200 bg-purple-50">
+            <h2 class="text-xl font-semibold text-purple-800">Part C: Training & Development Needs</h2>
+        </div>
+        
+        @if($appraisal->trainingNeeds->count() > 0)
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-r">Skill Area</th>
+                            <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-r">Current Level</th>
+                            <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-r">Target Level</th>
+                            <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-r">Priority</th>
+                            <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Deadline</th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                        @foreach($appraisal->trainingNeeds as $index => $training)
+                            <tr class="{{ $index % 2 == 0 ? 'bg-white' : 'bg-gray-50' }}">
+                                <td class="px-4 py-4 text-sm text-gray-900 border-r max-w-xs">
+                                    <div class="break-words">{{ $training->skill_area ?? $training->weaknesses_identified ?? 'N/A' }}</div>
+                                </td>
+                                <td class="px-4 py-4 text-sm text-center border-r">
+                                    {{ $training->current_level ?? 'N/A' }}
+                                </td>
+                                <td class="px-4 py-4 text-sm text-center border-r">
+                                    {{ $training->target_level ?? 'N/A' }}
+                                </td>
+                                <td class="px-4 py-4 text-sm text-center border-r">
+                                    @if($training->priority)
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium 
+                                            {{ $training->priority === 'High' ? 'bg-red-100 text-red-800' : 
+                                               ($training->priority === 'Medium' ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800') }}">
+                                            {{ $training->priority }}
+                                        </span>
+                                    @else
+                                        N/A
+                                    @endif
+                                </td>
+                                <td class="px-4 py-4 text-sm text-center">
+                                    {{ $training->deadline ? \Carbon\Carbon::parse($training->deadline)->format('M d, Y') : 'N/A' }}
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @else
+            <div class="p-6 text-center text-gray-500">No training needs identified for this appraisal.</div>
+        @endif
+    </div>
+
+    <!-- Part D: Managerial Skills (if applicable) -->
+    @if($appraisal->managerialSkills->count() > 0)
+        <div class="bg-white rounded-lg shadow-md mb-8">
+            <div class="px-6 py-4 border-b border-gray-200 bg-indigo-50">
+                <div class="flex justify-between items-center">
+                    <h2 class="text-xl font-semibold text-indigo-800">Part D: Managerial Skills</h2>
+                    <div class="text-sm text-gray-600">
+                        Total Weightage: <span class="font-semibold {{ $this->getManagerialSkillWeightageTotal() == 100 ? 'text-green-600' : 'text-red-600' }}">{{ $this->getManagerialSkillWeightageTotal() }}%</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-r">Skill</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-r">Description</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-r">Self Assessment</th>
+                            <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-r">Weight (%)</th>
+                            <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-r">Employee</th>
+                            <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Manager</th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                        @foreach($appraisal->managerialSkills as $index => $skill)
+                            <tr class="{{ $index % 2 == 0 ? 'bg-white' : 'bg-gray-50' }}">
+                                <td class="px-4 py-4 text-sm text-gray-900 border-r max-w-xs">
+                                    <div class="break-words">{{ $skill->skill ?? $skill->competency ?? 'N/A' }}</div>
+                                </td>
+                                <td class="px-4 py-4 text-sm text-gray-900 border-r max-w-xs">
+                                    <div class="break-words">{{ $skill->description ?? 'N/A' }}</div>
+                                </td>
+                                <td class="px-4 py-4 text-sm text-gray-900 border-r max-w-xs">
+                                    <div class="break-words">{{ $skill->self_assessment ?? $skill->assessment_of_performance ?? 'N/A' }}</div>
+                                </td>
+                                <td class="px-4 py-4 text-sm text-center border-r">
+                                    <span class="font-semibold">{{ $skill->weightage ?? $skill->weight ?? 0 }}%</span>
+                                </td>
+                                <td class="px-4 py-4 text-sm text-center border-r">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                        {{ $skill->self_rating ?? $skill->rating ?? 'N/A' }}/5
+                                    </span>
+                                </td>
+                                <td class="px-4 py-4 text-sm text-center">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800">
+                                        {{ $skill->manager_rating ?? 'N/A' }}/5
+                                    </span>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    @endif
 
     <!-- Manager's Review Summary -->
     @if($appraisal->manager_comments)
@@ -89,32 +379,41 @@
         </div>
     @endif
 
-    <!-- Training Needs & Budget -->
-    @if($appraisal->trainingNeeds->count() > 0)
-        <div class="bg-white rounded-lg shadow-md mb-8">
-            <div class="px-6 py-4 border-b border-gray-200">
-                <h2 class="text-xl font-semibold">Training & Development Needs</h2>
-            </div>
-            <div class="p-6">
-                <div class="space-y-4">
-                    @foreach($appraisal->trainingNeeds as $training)
-                        <div class="border border-gray-200 rounded-lg p-4">
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div>
-                                    <h4 class="font-medium text-gray-700 mb-2">Intervention Strategy</h4>
-                                    <p class="text-gray-600 text-sm">{{ $training->intervention_strategies }}</p>
-                                </div>
-                                <div>
-                                    <h4 class="font-medium text-gray-700 mb-2">Deadline</h4>
-                                    <p class="text-gray-600 text-sm">{{ \Carbon\Carbon::parse($training->deadline)->format('M d, Y') }}</p>
-                                </div>
+    <!-- Audit Trail -->
+    <div class="bg-white rounded-lg shadow-md mb-8">
+        <div class="px-6 py-4 border-b border-gray-200 bg-gray-50">
+            <h2 class="text-xl font-semibold text-gray-800">Appraisal Audit Trail</h2>
+        </div>
+        <div class="p-6">
+            <div class="space-y-4">
+                @foreach($auditTrail as $entry)
+                    <div class="flex items-start space-x-4 p-4 bg-gray-50 rounded-lg">
+                        <div class="flex-shrink-0">
+                            <div class="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+                                <svg class="w-4 h-4 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                                </svg>
                             </div>
                         </div>
-                    @endforeach
-                </div>
+                        <div class="flex-1">
+                            <div class="flex items-center justify-between">
+                                <h4 class="text-sm font-medium text-gray-900">{{ str_replace('_', ' ', $entry['action']) }}</h4>
+                                <span class="text-xs text-gray-500">{{ \Carbon\Carbon::parse($entry['timestamp'])->format('M d, Y H:i') }}</span>
+                            </div>
+                            <p class="text-sm text-gray-600 mt-1">
+                                <span class="font-medium">{{ $entry['user'] }}</span> - 
+                                @if(is_array($entry['details']))
+                                    {{ $entry['details']['description'] ?? 'Completed action' }}
+                                @else
+                                    {{ $entry['details'] }}
+                                @endif
+                            </p>
+                        </div>
+                    </div>
+                @endforeach
             </div>
         </div>
-    @endif
+    </div>
 
     <!-- HR Final Review Form -->
     <div class="bg-white rounded-lg shadow-md mb-8">

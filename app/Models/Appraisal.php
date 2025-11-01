@@ -27,6 +27,11 @@ class Appraisal extends Model
         'status',
         'comments',
         'overall_comment',
+        // Workflow control fields
+        'is_editable_by_employee',
+        'returned_to_employee_at',
+        'return_reason',
+        'returned_by_manager_id',
         // Manager review fields
         'manager_comments',
         'manager_overall_rating',
@@ -42,6 +47,9 @@ class Appraisal extends Model
         'training_budget_approved',
         // CEO review fields
         'ceo_comments',
+        'ceo_overall_rating',
+        'performance_recommendation',
+        'strategic_notes',
         'completed_at',
         'approved_by_ceo_at',
         'submitted_at',
@@ -55,9 +63,11 @@ class Appraisal extends Model
         'completed_at' => 'datetime',
         'approved_by_ceo_at' => 'datetime',
         'submitted_at' => 'datetime',
+        'returned_to_employee_at' => 'datetime',
         'promotion_recommendation' => 'boolean',
         'performance_improvement_plan' => 'boolean',
         'recommend_for_promotion' => 'boolean',
+        'is_editable_by_employee' => 'boolean',
     ];
 
     // Relationships
@@ -105,5 +115,27 @@ class Appraisal extends Model
     public function managerialSkills()
     {
         return $this->hasMany(ManagerialSkill::class, 'appraisal_id');
+    }
+
+    public function returnedByManager()
+    {
+        return $this->belongsTo(User::class, 'returned_by_manager_id');
+    }
+
+    // Helper methods for workflow status
+    public function isEditableByEmployee()
+    {
+        return $this->is_editable_by_employee && 
+               ($this->status === 'draft' || $this->status === 'returned');
+    }
+
+    public function hasBeenSubmitted()
+    {
+        return in_array($this->status, ['submitted', 'under_review', 'completed', 'returned']);
+    }
+
+    public function canBeReturned()
+    {
+        return in_array($this->status, ['submitted', 'under_review']);
     }
 }

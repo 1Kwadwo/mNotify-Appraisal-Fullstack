@@ -27,6 +27,11 @@
                     {{ $activeTab === 'templates' ? 'border-orange-500 text-orange-600' : 'border-transparent text-gray-500 hover:text-gray-700' }}">
                 📋 Templates
             </button>
+            <button wire:click="switchTab('goals')" 
+                    class="py-2 px-1 border-b-2 font-medium text-sm whitespace-nowrap
+                    {{ $activeTab === 'goals' ? 'border-orange-500 text-orange-600' : 'border-transparent text-gray-500 hover:text-gray-700' }}">
+                🎯 Goal Management
+            </button>
         </nav>
     </div>
 
@@ -51,6 +56,10 @@
     @elseif($activeTab === 'templates')
         <div>
             <livewire:h-r-template-manager />
+        </div>
+    @elseif($activeTab === 'goals')
+        <div>
+            <livewire:h-r-goal-manager />
         </div>
     @endif
 </div>

@@ -111,7 +111,7 @@ class HRBulkActions extends Component
                 $this->actionDescription = "Extend deadline by 7 days for {$count} selected appraisal(s)";
                 break;
             case 'escalate_to_ceo':
-                $this->actionDescription = "Send urgent review notifications to CEO for {$count} selected appraisal(s)";
+                $this->actionDescription = "Mark {$count} selected appraisal(s) as high priority for HR review";
                 break;
             case 'generate_reports':
                 $this->actionDescription = "Generate performance reports for {$count} selected appraisal(s)";
@@ -148,7 +148,7 @@ class HRBulkActions extends Component
                     $this->extendDeadlines();
                     break;
                 case 'escalate_to_ceo':
-                    $this->escalateToCEO();
+                    $this->markHighPriority();
                     break;
                 case 'generate_reports':
                     $this->generateReports();
@@ -188,8 +188,7 @@ class HRBulkActions extends Component
 
     private function bulkApprove()
     {
-        // HR can no longer bulk approve since appraisals go directly from manager to CEO
-        // This action is now for monitoring and administrative purposes only
+        // HR can bulk approve appraisals as they are the final authority
         $count = 0;
         foreach ($this->selectedAppraisals as $appraisalId) {
             $appraisal = Appraisal::find($appraisalId);
@@ -222,22 +221,21 @@ class HRBulkActions extends Component
         session()->flash('message', "Extended deadlines for {$count} appraisals by 7 days.");
     }
 
-    private function escalateToCEO()
+    private function markHighPriority()
     {
-        // In the new workflow, appraisals go directly from manager to CEO
-        // This action now sends priority notifications to CEO for urgent reviews
+        // Mark selected appraisals as high priority for HR review
         $count = 0;
         foreach ($this->selectedAppraisals as $appraisalId) {
             $appraisal = Appraisal::find($appraisalId);
             if ($appraisal && $appraisal->status === 'hr_review') {
-                // Send urgent notification to CEO
-                $ceoUsers = \App\Models\User::where('role', 'ceo')->get();
-                foreach ($ceoUsers as $ceo) {
+                // Mark as high priority for HR review
+                $hrUsers = \App\Models\User::where('role', 'hr')->get();
+                foreach ($hrUsers as $hr) {
                     \App\Models\Notification::createForUser(
-                        $ceo->id,
+                        $hr->id,
                         'urgent',
-                        'Priority Appraisal Review Required',
-                        "HR has flagged the appraisal for {$appraisal->user->name} as requiring urgent CEO review.",
+                        'High Priority Appraisal Review',
+                        "The appraisal for {$appraisal->user->name} has been marked as high priority for HR review.",
                         [
                             'action_url' => route('appraisals.show', $appraisal->id),
                             'action_text' => 'Review Now',
@@ -247,14 +245,14 @@ class HRBulkActions extends Component
                 }
                 
                 $appraisal->update([
-                    'hr_comments' => ($appraisal->hr_comments ?? '') . ' [Flagged as urgent by HR - ' . now()->format('Y-m-d') . ']',
+                    'hr_comments' => ($appraisal->hr_comments ?? '') . ' [HIGH PRIORITY - Flagged for urgent HR review - ' . now()->format('Y-m-d') . ']',
                     'updated_at' => now()
                 ]);
                 $count++;
             }
         }
         
-        session()->flash('message', "Sent urgent review notifications to CEO for {$count} appraisals.");
+        session()->flash('message', "Marked {$count} appraisals as high priority for HR review.");
     }
 
     private function generateReports()
