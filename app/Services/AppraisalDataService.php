@@ -13,7 +13,7 @@ class AppraisalDataService
     public static function loadAppraisalData(Appraisal $appraisal): array
     {
         return [
-            'kpiData' => self::loadKpiData($appraisal),
+            'kpiData' => [], // Empty KPI data since we removed KPI section
             'competencyData' => self::loadCompetencyData($appraisal),
             'trainingData' => self::loadTrainingData($appraisal),
             'managerialData' => self::loadManagerialData($appraisal),
@@ -86,7 +86,7 @@ class AppraisalDataService
 
     public static function saveAllData(Appraisal $appraisal, array $kpiData, array $competencyData, array $trainingData, array $managerialData = [], array $goalsData = [], bool $isManager = false): void
     {
-        self::saveKPIData($appraisal, $kpiData);
+        // Skip KPI data saving since we removed KPI section
         self::saveCompetencyData($appraisal, $competencyData);
         self::saveTrainingData($appraisal, $trainingData);
         self::saveGoalsData($appraisal, $goalsData);
@@ -198,18 +198,7 @@ class AppraisalDataService
 
     public static function calculateScores(Appraisal $appraisal, array $kpiData, array $competencyData, array $managerialData = [], bool $isManager = false): void
     {
-        // Calculate KPI score
-        $kpiTotal = 0;
-        $kpiWeight = 0;
-        foreach ($kpiData as $row) {
-            if (!empty($row['objective']) && is_numeric($row['weightage']) && is_numeric($row['rating'])) {
-                $kpiTotal += ($row['rating'] * $row['weightage']);
-                $kpiWeight += $row['weightage'];
-            }
-        }
-        if ($kpiWeight > 0) {
-            $appraisal->update(['kpi_score' => $kpiTotal / $kpiWeight]);
-        }
+        // Skip KPI score calculation since we removed KPI section
 
         // Calculate Competency score
         $compTotal = 0;
@@ -239,18 +228,18 @@ class AppraisalDataService
             }
         }
 
-        // Calculate total score
+        // Calculate total score (updated weightings without KPI)
         $appraisal->refresh();
-        $kpiScore = $appraisal->kpi_score;
         $competencyScore = $appraisal->competency_score;
         $managerialScore = $appraisal->managerial_score;
         
-        if ($isManager && $kpiScore && $competencyScore && $managerialScore) {
-            $totalScore = ($kpiScore * 0.45) + ($competencyScore * 0.30) + ($managerialScore * 0.25);
+        if ($isManager && $competencyScore && $managerialScore) {
+            // New weightings: 50% competency, 50% managerial for managers
+            $totalScore = ($competencyScore * 0.50) + ($managerialScore * 0.50);
             $appraisal->update(['total_score' => $totalScore]);
-        } elseif (!$isManager && $kpiScore && $competencyScore) {
-            $totalScore = ($kpiScore * 0.6) + ($competencyScore * 0.4);
-            $appraisal->update(['total_score' => $totalScore]);
+        } elseif (!$isManager && $competencyScore) {
+            // For non-managers, competency score is 100% of total score
+            $appraisal->update(['total_score' => $competencyScore]);
         }
     }
 }

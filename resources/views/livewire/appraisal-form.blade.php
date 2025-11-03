@@ -228,39 +228,18 @@
         <div class="bg-white rounded-lg shadow-sm border mb-8 p-6">
             <h2 class="text-lg font-semibold text-gray-900 mb-4">Appraisal Sections</h2>
             
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                <!-- Part A: KPIs -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                
+                <!-- Part A: Competencies -->
                 <button wire:click="switchSection('part-a')" 
                         class="section-card p-4 rounded-lg text-left
                         @if($currentSection === 'part-a') active @endif">
                     <div class="flex items-center justify-between mb-3">
-                        <div class="w-8 h-8 bg-blue-600 text-white rounded-lg flex items-center justify-center font-semibold text-sm">
+                        <div class="w-8 h-8 bg-green-600 text-white rounded-lg flex items-center justify-center font-semibold text-sm">
                             A
                         </div>
                         <span class="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">
-                            {{ $this->isManager ? '45%' : '60%' }}
-                        </span>
-                    </div>
-                    <h3 class="font-semibold text-gray-900 mb-1">Key Performance Indicators</h3>
-                    <p class="text-sm text-gray-600 mb-3">Objectives and measurable results</p>
-                    @php $kpiStatus = $this->getSectionCompletionStatus('kpi'); @endphp
-                    <div class="w-full bg-gray-200 rounded-full h-2">
-                        <div class="progress-bar h-2 rounded-full transition-all duration-300" 
-                             style="width: {{ $kpiStatus['progress'] }}%"></div>
-                    </div>
-                    <div class="text-xs text-gray-500 mt-1">{{ $kpiStatus['progress'] }}% complete</div>
-                </button>
-                
-                <!-- Part B: Competencies -->
-                <button wire:click="switchSection('part-b')" 
-                        class="section-card p-4 rounded-lg text-left
-                        @if($currentSection === 'part-b') active @endif">
-                    <div class="flex items-center justify-between mb-3">
-                        <div class="w-8 h-8 bg-green-600 text-white rounded-lg flex items-center justify-center font-semibold text-sm">
-                            B
-                        </div>
-                        <span class="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">
-                            {{ $this->isManager ? '30%' : '40%' }}
+                            {{ $this->isManager ? '50%' : '60%' }}
                         </span>
                     </div>
                     <h3 class="font-semibold text-gray-900 mb-1">Core Competencies</h3>
@@ -273,13 +252,13 @@
                     <div class="text-xs text-gray-500 mt-1">{{ $compStatus['progress'] }}% complete</div>
                 </button>
                 
-                <!-- Part C: Training -->
-                <button wire:click="switchSection('part-c')" 
+                <!-- Part B: Training -->
+                <button wire:click="switchSection('part-b')" 
                         class="section-card p-4 rounded-lg text-left
-                        @if($currentSection === 'part-c') active @endif">
+                        @if($currentSection === 'part-b') active @endif">
                     <div class="flex items-center justify-between mb-3">
                         <div class="w-8 h-8 bg-yellow-600 text-white rounded-lg flex items-center justify-center font-semibold text-sm">
-                            C
+                            B
                         </div>
                         <span class="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">
                             Development
@@ -295,17 +274,17 @@
                     <div class="text-xs text-gray-500 mt-1">{{ $trainStatus['progress'] }}% complete</div>
                 </button>
                 
-                <!-- Part D: Managerial (if manager) -->
+                <!-- Part C: Managerial (if manager) -->
                 @if($this->isManager)
-                    <button wire:click="switchSection('part-d')" 
+                    <button wire:click="switchSection('part-c')" 
                             class="section-card p-4 rounded-lg text-left
-                            @if($currentSection === 'part-d') active @endif">
+                            @if($currentSection === 'part-c') active @endif">
                         <div class="flex items-center justify-between mb-3">
                             <div class="w-8 h-8 bg-purple-600 text-white rounded-lg flex items-center justify-center font-semibold text-sm">
-                                D
+                                C
                             </div>
                             <span class="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">
-                                25%
+                                50%
                             </span>
                         </div>
                         <h3 class="font-semibold text-gray-900 mb-1">Managerial Skills</h3>
@@ -319,20 +298,20 @@
                     </button>
                 @endif
 
-                <!-- Part E: Goals & Objectives -->
-                <button wire:click="switchSection('part-e')" 
+                <!-- Part D: OKR & Objectives -->
+                <button wire:click="switchSection('part-d')" 
                         class="section-card p-4 rounded-lg text-left
-                        @if($currentSection === 'part-e') active @endif">
+                        @if($currentSection === 'part-d') active @endif">
                     
                     <div class="flex items-center justify-between mb-3">
                         <div class="w-8 h-8 bg-indigo-600 text-white rounded-lg flex items-center justify-center font-semibold text-sm">
-                            E
+                            D
                         </div>
-                        <span class="text-xs text-gray-500">{{ count($goalsData) }} goals</span>
+                        <span class="text-xs text-gray-500">{{ count($goalsData) }} OKR</span>
                     </div>
                     
-                    <h3 class="font-semibold text-gray-900 mb-1">Goals & Objectives</h3>
-                    <p class="text-sm text-gray-600 mb-3">Quarterly goal achievements</p>
+                    <h3 class="font-semibold text-gray-900 mb-1">OKR & Objectives</h3>
+                    <p class="text-sm text-gray-600 mb-3">Quarterly OKR achievements</p>
                     @php $goalsStatus = $this->getGoalsCompletionStatus(); @endphp
                     
                     <div class="w-full bg-gray-200 rounded-full h-2">
@@ -346,145 +325,13 @@
 
         <!-- Professional Section Content -->
         <div class="bg-white rounded-lg shadow-sm border overflow-hidden">    
-        <!-- Part A: KPIs -->
+        <!-- Part A: Competencies -->
             @if($currentSection === 'part-a')
                 <div class="p-6">
                     <div class="flex items-center justify-between mb-6">
                         <div class="flex items-center space-x-3">
-                            <div class="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center">
-                                <span class="text-white font-semibold">A</span>
-                            </div>
-                            <div>
-                                <h2 class="text-xl font-semibold text-gray-900">Key Performance Indicators</h2>
-                                <p class="text-gray-600">Define and assess your key objectives and results</p>
-                            </div>
-                        </div>
-                        <div class="text-right">
-                            <div class="text-sm text-gray-500 mb-1">Total Weightage</div>
-                            <div class="text-xl font-semibold {{ $this->kpiWeightageTotal == 100 ? 'text-green-600' : 'text-orange-600' }}">
-                                {{ $this->kpiWeightageTotal }}%
-                                @if($this->kpiWeightageTotal == 100)
-                                    <svg class="inline w-5 h-5 text-green-500 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
-                                    </svg>
-                                @endif
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <!-- Professional KPI Table -->
-                    <div class="overflow-hidden rounded-lg border border-gray-200">
-                        <div class="overflow-x-auto">
-                            <table class="min-w-full divide-y divide-gray-200">
-                                <thead class="bg-gray-50">
-                                    <tr>
-                                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Objective</th>
-                                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Key Results</th>
-                                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Assessment</th>
-                                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Weightage (%)</th>
-                                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Rating</th>
-                                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="bg-white divide-y divide-gray-100">
-                                    @foreach($this->kpiData as $index => $row)
-                                        <tr class="table-row">
-                                            <td class="px-4 py-3">
-                                                <textarea wire:model="kpiData.{{ $index }}.objective" 
-                                                        class="w-full border-gray-300 rounded-md input-focus resize-none text-sm @if($isReadOnly) bg-gray-50 @endif" 
-                                                        rows="3" 
-                                                        placeholder="Enter your key objective..."
-                                                        @if($isReadOnly) readonly @endif></textarea>
-                                            </td>
-                                            <td class="px-4 py-3">
-                                                <textarea wire:model="kpiData.{{ $index }}.key_results" 
-                                                        class="w-full border-gray-300 rounded-md input-focus resize-none text-sm @if($isReadOnly) bg-gray-50 @endif" 
-                                                        rows="3" 
-                                                        placeholder="Describe measurable results..."
-                                                        @if($isReadOnly) readonly @endif></textarea>
-                                            </td>
-                                            <td class="px-4 py-3">
-                                                <textarea wire:model="kpiData.{{ $index }}.assessment_of_performance" 
-                                                        class="w-full border-gray-300 rounded-md input-focus resize-none text-sm @if($isReadOnly) bg-gray-50 @endif" 
-                                                        rows="3" 
-                                                        placeholder="Assess your performance..."
-                                                        @if($isReadOnly) readonly @endif></textarea>
-                                            </td>
-                                            <td class="px-4 py-3">
-                                                <div class="relative">
-                                                    <input type="number" wire:model="kpiData.{{ $index }}.weightage" 
-                                                           class="w-full border-gray-300 rounded-md input-focus text-sm pr-8 @if($isReadOnly) bg-gray-50 @endif" 
-                                                           min="0" max="100" step="0.1" placeholder="0.0"
-                                                           @if($isReadOnly) readonly @endif>
-                                                    <span class="absolute right-2 top-1/2 transform -translate-y-1/2 text-gray-400 text-sm">%</span>
-                                                </div>
-                                            </td>
-                                            <td class="px-4 py-3">
-                                                <select wire:model="kpiData.{{ $index }}.rating" 
-                                                        class="w-full border-gray-300 rounded-md input-focus text-sm @if($isReadOnly) bg-gray-50 @endif"
-                                                        @if($isReadOnly) disabled @endif>
-                                                    <option value="">Select Rating</option>
-                                                    <option value="1">1 - Needs Improvement</option>
-                                                    <option value="2">2 - Below Expectations</option>
-                                                    <option value="3">3 - Meets Expectations</option>
-                                                    <option value="4">4 - Exceeds Expectations</option>
-                                                    <option value="5">5 - Outstanding</option>
-                                                </select>
-                                            </td>
-                                            <td class="px-4 py-3">
-                                                @if(count($this->kpiData) > 1 && !$isReadOnly)
-                                                    <button wire:click="removeKpiRow({{ $index }})" 
-                                                            class="inline-flex items-center px-3 py-1 border border-red-300 rounded-md text-sm text-red-700 bg-red-50 hover:bg-red-100 transition-colors">
-                                                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-                                                        </svg>
-                                                        Remove
-                                                    </button>
-                                                @endif
-                                            </td>
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                    
-                    <div class="mt-4 flex justify-between items-center">
-                        @if(!$isReadOnly)
-                            <button wire:click="addKpiRow" 
-                                    class="btn-primary px-4 py-2 rounded-lg font-medium">
-                                <svg class="w-4 h-4 mr-2 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
-                                </svg>
-                                Add New KPI
-                            </button>
-                        @else
-                            <div></div>
-                        @endif
-                        
-                        <div class="flex items-center space-x-4">
-                            <div class="text-sm text-gray-600">
-                                Progress: <span class="font-semibold">{{ $this->getSectionCompletionStatus('kpi')['progress'] }}%</span>
-                            </div>
-                            @if($this->kpiWeightageTotal != 100)
-                                <div class="bg-yellow-50 border border-yellow-200 rounded-lg px-3 py-2">
-                                    <p class="text-yellow-800 text-sm font-medium">
-                                        Weightage must total 100% (currently {{ $this->kpiWeightageTotal }}%)
-                                    </p>
-                                </div>
-                            @endif
-                        </div>
-                    </div>
-                </div>
-            @endif
-
-            <!-- Part B: Competencies -->
-            @if($currentSection === 'part-b')
-                <div class="p-6">
-                    <div class="flex items-center justify-between mb-6">
-                        <div class="flex items-center space-x-3">
                             <div class="w-10 h-10 bg-green-600 rounded-lg flex items-center justify-center">
-                                <span class="text-white font-semibold">B</span>
+                                <span class="text-white font-semibold">A</span>
                             </div>
                             <div>
                                 <h2 class="text-xl font-semibold text-gray-900">Core Competencies</h2>
@@ -600,13 +447,13 @@
                 </div>
             @endif
 
-            <!-- Part C: Training -->
-            @if($currentSection === 'part-c')
+            <!-- Part B: Training -->
+            @if($currentSection === 'part-b')
                 <div class="p-6">
                     <div class="flex items-center justify-between mb-6">
                         <div class="flex items-center space-x-3">
                             <div class="w-10 h-10 bg-yellow-600 rounded-lg flex items-center justify-center">
-                                <span class="text-white font-semibold">C</span>
+                                <span class="text-white font-semibold">B</span>
                             </div>
                             <div>
                                 <h2 class="text-xl font-semibold text-gray-900">Training & Development Needs</h2>
@@ -703,13 +550,13 @@
                 </div>
             @endif
 
-            <!-- Part D: Managerial Skills (if manager) -->
-            @if($currentSection === 'part-d' && $this->isManager)
+            <!-- Part C: Managerial Skills (if manager) -->
+            @if($currentSection === 'part-c' && $this->isManager)
                 <div class="p-6">
                     <div class="flex items-center justify-between mb-6">
                         <div class="flex items-center space-x-3">
                             <div class="w-10 h-10 bg-purple-600 rounded-lg flex items-center justify-center">
-                                <span class="text-white font-semibold">D</span>
+                                <span class="text-white font-semibold">C</span>
                             </div>
                             <div>
                                 <h2 class="text-xl font-semibold text-gray-900">Managerial Skills</h2>
@@ -825,18 +672,18 @@
                 </div>
             @endif
 
-            <!-- Part E: Goals & Objectives -->
-            @if($currentSection === 'part-e')
+            <!-- Part D: OKR & Objectives -->
+            @if($currentSection === 'part-d')
                 <div class="p-6">
                     <div class="flex items-center justify-between mb-6">
                         <div>
                             <h2 class="text-xl font-semibold text-gray-900 flex items-center">
                                 <div class="w-8 h-8 bg-indigo-600 text-white rounded-lg flex items-center justify-center font-semibold text-sm mr-3">
-                                    E
+                                    D
                                 </div>
-                                Goals & Objectives Achievement
+                                OKR & Objectives Achievement
                             </h2>
-                            <p class="text-gray-600 mt-1">Review and rate your quarterly goal achievements</p>
+                            <p class="text-gray-600 mt-1">Review and rate your quarterly OKR achievements</p>
                         </div>
                     </div>
 
@@ -930,9 +777,9 @@
                             <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
                             </svg>
-                            <h3 class="mt-2 text-sm font-medium text-gray-900">No Goals Found</h3>
-                            <p class="mt-1 text-sm text-gray-500">No approved goals were found for this appraisal period.</p>
-                            <p class="mt-1 text-sm text-gray-400">Goals must be submitted and approved by HR before they appear here.</p>
+                            <h3 class="mt-2 text-sm font-medium text-gray-900">No OKR Found</h3>
+                            <p class="mt-1 text-sm text-gray-500">No approved OKR were found for this appraisal period.</p>
+                            <p class="mt-1 text-sm text-gray-400">OKR must be submitted and approved by HR before they appear here.</p>
                         </div>
                     @endif
 

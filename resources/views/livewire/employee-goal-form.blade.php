@@ -4,7 +4,7 @@
         <div class="flex items-center justify-between">
             <div>
                 <h1 class="text-2xl font-bold text-blue-900">{{ $goalTemplate->name }}</h1>
-                <p class="text-blue-700">{{ $goalTemplate->period }} - Goal Setting</p>
+                <p class="text-blue-700">{{ $goalTemplate->period }} - OKR (Objectives and Key Results) Setting</p>
                 <p class="text-sm text-blue-600">Deadline: {{ $goalTemplate->deadline->format('M d, Y H:i') }}</p>
             </div>
             <div class="text-right">
@@ -51,13 +51,13 @@
         </div>
     @endif
 
-    <!-- Goals Form -->
+    <!-- OKR Table Form -->
     <div class="bg-white rounded-lg shadow-sm border overflow-hidden">
         <div class="px-6 py-4 border-b border-gray-200 bg-blue-50">
             <div class="flex justify-between items-center">
-                <h2 class="text-xl font-semibold text-blue-900">Your Quarterly Goals</h2>
+                <h2 class="text-xl font-semibold text-blue-900">2025 Staff OKR (Objectives and Key Results) Work Plan</h2>
                 <div class="text-right">
-                    <div class="text-sm text-gray-500 mb-1">Total Weightage</div>
+                    <div class="text-sm text-gray-500 mb-1">Total Weight</div>
                     <div class="text-xl font-semibold {{ $this->totalWeightage == 100 ? 'text-green-600' : 'text-orange-600' }}">
                         {{ $this->totalWeightage }}%
                         @if($this->totalWeightage == 100)
@@ -70,118 +70,104 @@
             </div>
         </div>
 
-        <div class="p-6">
-            @foreach($goalItems as $index => $goal)
-                <div class="border border-gray-200 rounded-lg p-6 mb-6 {{ $index % 2 == 0 ? 'bg-gray-50' : 'bg-white' }}">
-                    <div class="flex justify-between items-start mb-4">
-                        <h3 class="text-lg font-semibold text-gray-900">Goal {{ $index + 1 }}</h3>
-                        @if(!$isReadOnly && count($goalItems) > 1)
-                            <button wire:click="removeGoalItem({{ $index }})" 
-                                    class="text-red-600 hover:text-red-800 font-medium text-sm">
-                                Remove Goal
-                            </button>
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead class="bg-green-600 text-white">
+                    <tr>
+                        <th class="px-4 py-3 text-left font-semibold border-r border-green-500 w-1/3">Key Result (SMART Goal)</th>
+                        <th class="px-4 py-3 text-left font-semibold border-r border-green-500 w-1/3">Action Items/Initiatives</th>
+                        <th class="px-4 py-3 text-center font-semibold border-r border-green-500 w-20">Weight (%)</th>
+                        <th class="px-4 py-3 text-left font-semibold w-1/3">Success Metrics</th>
+                        @if(!$isReadOnly)
+                            <th class="px-4 py-3 text-center font-semibold w-16">Actions</th>
                         @endif
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <!-- Goal Title -->
-                        <div class="md:col-span-2">
-                            <label class="block text-sm font-medium text-gray-700 mb-2">Goal Title *</label>
-                            <input type="text" wire:model="goalItems.{{ $index }}.title" 
-                                   {{ $isReadOnly ? 'readonly' : '' }}
-                                   class="w-full border-gray-300 rounded-md {{ $isReadOnly ? 'bg-gray-100' : 'focus:border-blue-500 focus:ring-blue-500' }}"
-                                   placeholder="Enter a clear, specific goal title">
-                            @error("goalItems.{$index}.title") <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
-                        </div>
-
-                        <!-- Category and Priority -->
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-2">Category *</label>
-                            <select wire:model="goalItems.{{ $index }}.category" 
-                                    {{ $isReadOnly ? 'disabled' : '' }}
-                                    class="w-full border-gray-300 rounded-md {{ $isReadOnly ? 'bg-gray-100' : 'focus:border-blue-500 focus:ring-blue-500' }}">
-                                <option value="Performance">Performance</option>
-                                <option value="Development">Development</option>
-                                <option value="Innovation">Innovation</option>
-                                <option value="Leadership">Leadership</option>
-                                <option value="Other">Other</option>
-                            </select>
-                            @error("goalItems.{$index}.category") <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
-                        </div>
-
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-2">Priority *</label>
-                            <select wire:model="goalItems.{{ $index }}.priority" 
-                                    {{ $isReadOnly ? 'disabled' : '' }}
-                                    class="w-full border-gray-300 rounded-md {{ $isReadOnly ? 'bg-gray-100' : 'focus:border-blue-500 focus:ring-blue-500' }}">
-                                <option value="High">High Priority</option>
-                                <option value="Medium">Medium Priority</option>
-                                <option value="Low">Low Priority</option>
-                            </select>
-                            @error("goalItems.{$index}.priority") <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
-                        </div>
-
-                        <!-- Target Date and Weightage -->
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-2">Target Date *</label>
-                            <input type="date" wire:model="goalItems.{{ $index }}.target_date" 
-                                   {{ $isReadOnly ? 'readonly' : '' }}
-                                   class="w-full border-gray-300 rounded-md {{ $isReadOnly ? 'bg-gray-100' : 'focus:border-blue-500 focus:ring-blue-500' }}">
-                            @error("goalItems.{$index}.target_date") <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
-                        </div>
-
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-2">Weightage (%) <span class="text-gray-400 text-sm">(Optional)</span></label>
-                            <div class="relative">
-                                <input type="number" wire:model="goalItems.{{ $index }}.weightage" 
-                                       {{ $isReadOnly ? 'readonly' : '' }}
-                                       class="w-full border-gray-300 rounded-md {{ $isReadOnly ? 'bg-gray-100' : 'focus:border-blue-500 focus:ring-blue-500' }} pr-8" 
-                                       min="0" max="100" step="0.1" placeholder="Optional">
-                                <span class="absolute right-2 top-1/2 transform -translate-y-1/2 text-gray-400 text-sm">%</span>
-                            </div>
-                            @error("goalItems.{$index}.weightage") <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
-                        </div>
-
-                        <!-- Description -->
-                        <div class="md:col-span-2">
-                            <label class="block text-sm font-medium text-gray-700 mb-2">Goal Description *</label>
-                            <textarea wire:model="goalItems.{{ $index }}.description" 
-                                      {{ $isReadOnly ? 'readonly' : '' }}
-                                      rows="3"
-                                      class="w-full border-gray-300 rounded-md {{ $isReadOnly ? 'bg-gray-100' : 'focus:border-blue-500 focus:ring-blue-500' }}"
-                                      placeholder="Provide a detailed description of what you want to achieve..."></textarea>
-                            @error("goalItems.{$index}.description") <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
-                        </div>
-
-                        <!-- Success Criteria -->
-                        <div class="md:col-span-2">
-                            <label class="block text-sm font-medium text-gray-700 mb-2">Success Criteria *</label>
-                            <textarea wire:model="goalItems.{{ $index }}.success_criteria" 
-                                      {{ $isReadOnly ? 'readonly' : '' }}
-                                      rows="3"
-                                      class="w-full border-gray-300 rounded-md {{ $isReadOnly ? 'bg-gray-100' : 'focus:border-blue-500 focus:ring-blue-500' }}"
-                                      placeholder="How will you measure success? What specific outcomes will indicate goal achievement?"></textarea>
-                            @error("goalItems.{$index}.success_criteria") <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
-                        </div>
-                    </div>
-                </div>
-            @endforeach
-
-            <!-- Add Goal Button -->
-            @if(!$isReadOnly)
-                <div class="text-center mb-6">
-                    <button wire:click="addGoalItem" 
-                            class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium">
-                        <svg class="w-5 h-5 mr-2 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
-                        </svg>
-                        Add Another Goal
-                    </button>
-                </div>
-            @endif
-
-            <!-- Weightage is now optional -->
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($goalItems as $index => $goal)
+                        <tr class="border-b border-gray-200 {{ $index % 2 == 0 ? 'bg-gray-50' : 'bg-white' }} hover:bg-blue-50">
+                            <!-- Key Result (SMART Goal) -->
+                            <td class="px-4 py-4 border-r border-gray-200 align-top">
+                                <textarea wire:model="goalItems.{{ $index }}.title" 
+                                          {{ $isReadOnly ? 'readonly' : '' }}
+                                          rows="4"
+                                          class="w-full border-0 bg-transparent resize-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+                                          placeholder="Enter your SMART goal (Specific, Measurable, Achievable, Relevant, Time-bound)"></textarea>
+                                @error("goalItems.{$index}.title") 
+                                    <div class="text-red-500 text-xs mt-1">{{ $message }}</div> 
+                                @enderror
+                            </td>
+                            
+                            <!-- Action Items/Initiatives -->
+                            <td class="px-4 py-4 border-r border-gray-200 align-top">
+                                <textarea wire:model="goalItems.{{ $index }}.description" 
+                                          {{ $isReadOnly ? 'readonly' : '' }}
+                                          rows="4"
+                                          class="w-full border-0 bg-transparent resize-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+                                          placeholder="List specific actions and initiatives you will take to achieve this goal"></textarea>
+                                @error("goalItems.{$index}.description") 
+                                    <div class="text-red-500 text-xs mt-1">{{ $message }}</div> 
+                                @enderror
+                            </td>
+                            
+                            <!-- Weight (%) -->
+                            <td class="px-4 py-4 border-r border-gray-200 align-top text-center">
+                                <div class="relative">
+                                    <input type="number" wire:model="goalItems.{{ $index }}.weightage" 
+                                           {{ $isReadOnly ? 'readonly' : '' }}
+                                           class="w-16 text-center border-0 bg-transparent focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm font-semibold" 
+                                           min="0" max="100" step="1" placeholder="10">
+                                    <span class="text-xs text-gray-500">%</span>
+                                </div>
+                                @error("goalItems.{$index}.weightage") 
+                                    <div class="text-red-500 text-xs mt-1">{{ $message }}</div> 
+                                @enderror
+                            </td>
+                            
+                            <!-- Success Metrics -->
+                            <td class="px-4 py-4 align-top {{ !$isReadOnly ? 'border-r border-gray-200' : '' }}">
+                                <textarea wire:model="goalItems.{{ $index }}.success_criteria" 
+                                          {{ $isReadOnly ? 'readonly' : '' }}
+                                          rows="4"
+                                          class="w-full border-0 bg-transparent resize-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+                                          placeholder="Define measurable outcomes and KPIs that will indicate successful achievement"></textarea>
+                                @error("goalItems.{$index}.success_criteria") 
+                                    <div class="text-red-500 text-xs mt-1">{{ $message }}</div> 
+                                @enderror
+                            </td>
+                            
+                            <!-- Actions -->
+                            @if(!$isReadOnly)
+                                <td class="px-4 py-4 align-top text-center">
+                                    @if(count($goalItems) > 1)
+                                        <button wire:click="removeGoalItem({{ $index }})" 
+                                                class="text-red-600 hover:text-red-800 p-1 rounded hover:bg-red-50"
+                                                title="Remove this OKR">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                            </svg>
+                                        </button>
+                                    @endif
+                                </td>
+                            @endif
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
         </div>
+
+        <!-- Add OKR Button -->
+        @if(!$isReadOnly)
+            <div class="px-6 py-4 bg-gray-50 border-t border-gray-200">
+                <button wire:click="addGoalItem" 
+                        class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium text-sm">
+                    <svg class="w-4 h-4 mr-2 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
+                    </svg>
+                    Add New OKR
+                </button>
+            </div>
+        @endif
     </div>
 
     <!-- Action Buttons -->
@@ -203,7 +189,7 @@
                 <button wire:click="submitGoals" 
                         wire:loading.attr="disabled"
                         class="bg-green-600 hover:bg-green-700 text-white px-8 py-3 rounded-lg font-medium transition-colors">
-                    <span wire:loading.remove wire:target="submitGoals">Submit Goals to HR</span>
+                    <span wire:loading.remove wire:target="submitGoals">Submit OKR to HR</span>
                     <span wire:loading wire:target="submitGoals">Submitting...</span>
                 </button>
             </div>

@@ -105,7 +105,7 @@ class AppraisalForm extends Component
         $this->currentSection = $section;
     }
 
-    // Row management
+    // Row management (OKR - Objectives and Key Results)
     public function addKpiRow()
     {
         $this->kpiData[] = ['objective' => '', 'key_results' => '', 'assessment_of_performance' => '', 'weightage' => '', 'rating' => ''];
@@ -204,7 +204,7 @@ class AppraisalForm extends Component
     {
         $this->showValidationSummary = true;
         $errors = AppraisalValidationService::validateAllSections(
-            $this->kpiData,
+            [], // Empty KPI data since we removed KPI section
             $this->competencyData,
             $this->trainingData,
             $this->managerialData,
@@ -225,7 +225,7 @@ class AppraisalForm extends Component
     {
         $this->showValidationSummary = true;
         $allErrors = AppraisalValidationService::validateAllSections(
-            $this->kpiData,
+            [], // Empty KPI data since we removed KPI section
             $this->competencyData,
             $this->trainingData,
             $this->managerialData,
@@ -369,7 +369,7 @@ class AppraisalForm extends Component
         }
     }
 
-    // Computed properties
+    // Computed properties (OKR weightage calculation)
     public function getKpiWeightageTotalProperty()
     {
         $filteredData = array_filter($this->kpiData, fn($row) => !empty($row['objective']));
@@ -446,7 +446,7 @@ class AppraisalForm extends Component
 
     public function getOverallProgress()
     {
-        $sections = ['kpi', 'competency', 'training'];
+        $sections = ['competency', 'training'];
         if ($this->isManager) {
             $sections[] = 'managerial';
         }
@@ -465,19 +465,19 @@ class AppraisalForm extends Component
     public function isReadyForSubmission()
     {
         // Check if all required sections have data and proper weightages
-        $kpiReady = $this->kpiWeightageTotal == 100 && $this->hasValidKpiData();
         $competencyReady = $this->competencyWeightageTotal == 100 && $this->hasValidCompetencyData();
         
         if ($this->isManager) {
             $managerialReady = $this->managerialWeightageTotal == 100 && $this->hasValidManagerialData();
-            return $kpiReady && $competencyReady && $managerialReady;
+            return $competencyReady && $managerialReady;
         }
         
-        return $kpiReady && $competencyReady;
+        return $competencyReady;
     }
 
     private function hasValidKpiData()
     {
+        // Validate OKR data (objectives and key results)
         foreach ($this->kpiData as $row) {
             if (!empty($row['objective']) && empty($row['rating'])) {
                 return false;
@@ -550,9 +550,6 @@ class AppraisalForm extends Component
                     'title' => $goal->title,
                     'description' => $goal->description,
                     'success_criteria' => $goal->success_criteria,
-                    'category' => $goal->category,
-                    'priority' => $goal->priority,
-                    'target_date' => $goal->target_date ? $goal->target_date->format('Y-m-d') : null,
                     'weightage' => $goal->weightage,
                     // Achievement tracking fields
                     'achievement_status' => $goal->achievement_status ?? 'pending',

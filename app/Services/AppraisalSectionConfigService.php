@@ -13,7 +13,7 @@ class AppraisalSectionConfigService
                 'type' => 'textarea',
                 'required' => true,
                 'validation' => 'required|string|max:1000',
-                'placeholder' => 'Enter your key performance objective...'
+                'placeholder' => 'Enter your strategic objective...'
             ],
             [
                 'key' => 'key_results', 
@@ -21,7 +21,7 @@ class AppraisalSectionConfigService
                 'type' => 'textarea',
                 'required' => true,
                 'validation' => 'required|string|max:1000',
-                'placeholder' => 'Describe the key results expected...'
+                'placeholder' => 'Define measurable key results...'
             ],
             [
                 'key' => 'assessment_of_performance', 
@@ -241,11 +241,11 @@ class AppraisalSectionConfigService
             case 'kpi':
             case 'part-a':
                 return [
-                    'title' => 'PART A: KEY PERFORMANCE INDICATORS',
+                    'title' => 'PART A: OKR (OBJECTIVES & KEY RESULTS)',
                     'columns' => self::getKpiColumns(),
                     'data' => $data,
                     'weightage_required' => true,
-                    'description' => 'Define your key performance objectives and assess your achievement against them.'
+                    'description' => 'Define your strategic objectives and assess your achievement against measurable key results.'
                 ];
             case 'competency':
             case 'part-b':

@@ -79,7 +79,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         return view('appraisals.ceo-review', compact('id'));
     })->name('appraisals.ceoReview');
     
-    // Goal management routes
+    // OKR management routes
     Route::get('/goals/{templateId}/form', function ($templateId) {
         return view('goals.employee-form', compact('templateId'));
     })->name('goals.form');

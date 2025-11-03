@@ -12,11 +12,11 @@ use Livewire\Livewire;
 beforeEach(function () {
     $this->user = User::factory()->create(['role' => 'employee']);
     
-    // Create goal template and employee goal
+    // Create OKR template and employee OKR
     $this->goalTemplate = GoalTemplate::create([
-        'name' => 'Q1 2025 Goals',
+        'name' => 'Q1 2025 OKR (Objectives and Key Results)',
         'period' => 'Q1 2025',
-        'description' => 'Test Goals',
+        'description' => 'Test OKR (Objectives and Key Results)',
         'start_date' => now()->subDays(30),
         'deadline' => now()->addDays(30),
         'is_active' => true,
@@ -30,14 +30,14 @@ beforeEach(function () {
         'submitted_at' => now(),
     ]);
     
-    // Create goal items
+    // Create OKR items
     $this->goalItem = GoalItem::create([
         'employee_goal_id' => $this->employeeGoal->id,
-        'title' => 'Test Goal',
+        'title' => 'Test OKR',
         'description' => 'Test Description',
         'success_criteria' => 'Test Criteria',
         'priority' => 'High',
-        'target_date' => now()->addDays(60),
+
         'category' => 'Performance',
         'weightage' => 100,
     ]);
@@ -60,29 +60,29 @@ beforeEach(function () {
     ]);
 });
 
-test('appraisal form loads employee goals correctly', function () {
+test('appraisal form loads employee OKRs correctly', function () {
     $this->actingAs($this->user);
     
     $component = Livewire::test(AppraisalForm::class, ['appraisalId' => $this->appraisal->id]);
     
-    // Check that goals data is loaded
+    // Check that OKR data is loaded
     expect($component->get('goalsData'))->toHaveCount(1);
-    expect($component->get('goalsData')[0]['title'])->toBe('Test Goal');
+    expect($component->get('goalsData')[0]['title'])->toBe('Test OKR');
     expect($component->get('goalsData')[0]['achievement_status'])->toBe('pending');
 });
 
-test('appraisal form can switch to goals section', function () {
+test('appraisal form can switch to OKR section', function () {
     $this->actingAs($this->user);
     
     $component = Livewire::test(AppraisalForm::class, ['appraisalId' => $this->appraisal->id]);
     
-    // Switch to goals section
+    // Switch to OKR section
     $component->call('switchSection', 'part-e');
     
     expect($component->get('currentSection'))->toBe('part-e');
 });
 
-test('goals completion status calculates correctly', function () {
+test('OKR completion status calculates correctly', function () {
     $this->actingAs($this->user);
     
     $component = Livewire::test(AppraisalForm::class, ['appraisalId' => $this->appraisal->id]);
@@ -92,10 +92,10 @@ test('goals completion status calculates correctly', function () {
     $status = $component->instance()->getGoalsCompletionStatus();
     expect($status['progress'])->toBe(0.0);
     
-    // Update goal achievement data
+    // Update OKR achievement data
     $component->set('goalsData.0.achievement_status', 'achieved');
     $component->set('goalsData.0.achievement_percentage', 100);
-    $component->set('goalsData.0.achievement_comments', 'Goal completed successfully');
+    $component->set('goalsData.0.achievement_comments', 'OKR completed successfully');
     $component->set('goalsData.0.self_rating', 5);
     
     // Should now be 100% complete
@@ -103,15 +103,15 @@ test('goals completion status calculates correctly', function () {
     expect($status['progress'])->toBe(100.0);
 });
 
-test('goals achievement data is saved correctly', function () {
+test('OKR achievement data is saved correctly', function () {
     $this->actingAs($this->user);
     
     $component = Livewire::test(AppraisalForm::class, ['appraisalId' => $this->appraisal->id]);
     
-    // Update goal achievement data
+    // Update OKR achievement data
     $component->set('goalsData.0.achievement_status', 'achieved');
     $component->set('goalsData.0.achievement_percentage', 95);
-    $component->set('goalsData.0.achievement_comments', 'Goal mostly completed');
+    $component->set('goalsData.0.achievement_comments', 'OKR mostly completed');
     $component->set('goalsData.0.self_rating', 4);
     $component->set('goalsData.0.achievement_evidence', 'Delivered project on time');
     
@@ -122,7 +122,7 @@ test('goals achievement data is saved correctly', function () {
     $this->goalItem->refresh();
     expect($this->goalItem->achievement_status)->toBe('achieved');
     expect($this->goalItem->achievement_percentage)->toBe(95);
-    expect($this->goalItem->achievement_comments)->toBe('Goal mostly completed');
+    expect($this->goalItem->achievement_comments)->toBe('OKR mostly completed');
     expect($this->goalItem->self_rating)->toBe(4);
     expect($this->goalItem->achievement_evidence)->toBe('Delivered project on time');
 });

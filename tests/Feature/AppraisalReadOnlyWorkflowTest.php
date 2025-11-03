@@ -61,7 +61,7 @@ class AppraisalReadOnlyWorkflowTest extends TestCase
 
         $component->assertSet('isReadOnly', false);
         $component->assertSee('Save Draft');
-        $component->assertSee('Add New KPI');
+        $component->assertSee('Add New Competency');
     }
 
     public function test_appraisal_becomes_read_only_after_submission()
@@ -236,7 +236,7 @@ class AppraisalReadOnlyWorkflowTest extends TestCase
         $this->actingAs($this->employee);
 
         $component = Livewire::test(AppraisalForm::class, ['appraisalId' => $this->appraisal->id])
-            ->set('kpiData.0.objective', 'Should not save')
+            ->set('competencyData.0.competency_name', 'Should not save')
             ->call('autoSave');
 
         // Auto-save should not update the data when read-only

@@ -2,12 +2,12 @@
     <!-- Header -->
     <div class="flex justify-between items-center">
         <div>
-            <h2 class="text-2xl font-bold text-gray-900">Goal Submissions</h2>
+            <h2 class="text-2xl font-bold text-gray-900">OKR Submissions</h2>
             <p class="text-gray-600">{{ $goalTemplate->name }} - {{ $goalTemplate->period }}</p>
         </div>
         <a href="{{ route('dashboards.hr', ['tab' => 'goals']) }}" 
            class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg">
-            ← Back to Goal Management
+            ← Back to OKR Management
         </a>
     </div>
 
@@ -28,7 +28,7 @@
                     </svg>
                 </div>
                 <div class="ml-4">
-                    <p class="text-sm font-medium text-gray-600">Submitted Goals</p>
+                    <p class="text-sm font-medium text-gray-600">Submitted OKR</p>
                     <p class="text-2xl font-bold text-gray-900">{{ $submittedGoals->count() }}</p>
                 </div>
             </div>
@@ -42,7 +42,7 @@
                     </svg>
                 </div>
                 <div class="ml-4">
-                    <p class="text-sm font-medium text-gray-600">Draft Goals</p>
+                    <p class="text-sm font-medium text-gray-600">Draft OKR</p>
                     <p class="text-2xl font-bold text-gray-900">{{ $draftGoals->count() }}</p>
                 </div>
             </div>
@@ -63,10 +63,10 @@
         </div>
     </div>
 
-    <!-- Submitted Goals -->
+    <!-- Submitted OKR -->
     <div class="bg-white rounded-lg shadow">
         <div class="px-6 py-4 border-b border-gray-200">
-            <h3 class="text-lg font-semibold text-gray-900">Submitted Goals</h3>
+            <h3 class="text-lg font-semibold text-gray-900">Submitted OKR</h3>
         </div>
         
         @if($submittedGoals->count() > 0)
@@ -83,7 +83,7 @@
                                     </span>
                                 </div>
                                 <div class="text-sm text-gray-600 mt-1">
-                                    <span>{{ $employeeGoal->goalItems->count() }} goals</span> • 
+                                    <span>{{ $employeeGoal->goalItems->count() }} OKR</span> • 
                                     <span>Submitted: {{ $employeeGoal->submitted_at->format('M d, Y H:i') }}</span>
                                 </div>
                             </div>
@@ -91,7 +91,7 @@
                             <div class="flex items-center space-x-2">
                                 <button wire:click="viewGoalDetails({{ $employeeGoal->id }})" 
                                         class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-sm">
-                                    View Goals
+                                    View OKR
                                 </button>
                             </div>
                         </div>
@@ -103,16 +103,16 @@
                 <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
                 </svg>
-                <p class="text-gray-500 mt-2">No goals submitted yet.</p>
+                <p class="text-gray-500 mt-2">No OKR submitted yet.</p>
             </div>
         @endif
     </div>
 
-    <!-- Draft Goals (for reference) -->
+    <!-- Draft OKR (for reference) -->
     @if($draftGoals->count() > 0)
         <div class="bg-white rounded-lg shadow">
             <div class="px-6 py-4 border-b border-gray-200">
-                <h3 class="text-lg font-semibold text-gray-900">Draft Goals (Not Submitted)</h3>
+                <h3 class="text-lg font-semibold text-gray-900">Draft OKR (Not Submitted)</h3>
             </div>
             
             <div class="divide-y divide-gray-200">
@@ -128,7 +128,7 @@
                                     </span>
                                 </div>
                                 <div class="text-sm text-gray-600 mt-1">
-                                    <span>{{ $employeeGoal->goalItems->count() }} goals</span> • 
+                                    <span>{{ $employeeGoal->goalItems->count() }} OKR</span> • 
                                     <span>Last updated: {{ $employeeGoal->updated_at->format('M d, Y H:i') }}</span>
                                 </div>
                             </div>
@@ -152,7 +152,7 @@
             <div class="relative top-20 mx-auto p-5 border w-11/12 max-w-4xl shadow-lg rounded-md bg-white">
                 <div class="flex justify-between items-center mb-4">
                     <h3 class="text-lg font-bold text-gray-900">
-                        {{ $selectedGoal->user->name }}'s Goals - {{ $goalTemplate->period }}
+                        {{ $selectedGoal->user->name }}'s OKR - {{ $goalTemplate->period }}
                     </h3>
                     <button wire:click="closeGoalDetails" class="text-gray-400 hover:text-gray-600">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -164,7 +164,7 @@
                 <div class="space-y-6">
                     @foreach($selectedGoal->goalItems as $index => $goal)
                         <div class="border border-gray-200 rounded-lg p-4 {{ $index % 2 == 0 ? 'bg-gray-50' : 'bg-white' }}">
-                            <h4 class="text-lg font-semibold text-gray-900 mb-3">Goal {{ $index + 1 }}: {{ $goal->title }}</h4>
+                            <h4 class="text-lg font-semibold text-gray-900 mb-3">OKR {{ $index + 1 }}: {{ $goal->title }}</h4>
                             
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                                 <div>

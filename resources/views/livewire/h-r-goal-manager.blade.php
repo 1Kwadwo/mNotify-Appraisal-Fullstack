@@ -2,12 +2,12 @@
     <!-- Header -->
     <div class="flex justify-between items-center">
         <div>
-            <h2 class="text-2xl font-bold text-gray-900">Goal Setting Management</h2>
-            <p class="text-gray-600">Manage quarterly goal templates and employee submissions</p>
+            <h2 class="text-2xl font-bold text-gray-900">OKR (Objectives and Key Results) Management</h2>
+            <p class="text-gray-600">Manage quarterly OKR templates and employee submissions</p>
         </div>
         <button wire:click="$toggle('showCreateForm')" 
                 class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg">
-            {{ $showCreateForm ? 'Cancel' : 'Create Goal Template' }}
+            {{ $showCreateForm ? 'Cancel' : 'Create OKR Template' }}
         </button>
     </div>
 
@@ -17,11 +17,17 @@
             {{ session('message') }}
         </div>
     @endif
+    
+    @if (session()->has('error'))
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+            {{ session('error') }}
+        </div>
+    @endif
 
     <!-- Create Goal Template Form -->
     @if($showCreateForm)
         <div class="bg-white rounded-lg shadow p-6">
-            <h3 class="text-lg font-semibold mb-4">Create Goal Template</h3>
+            <h3 class="text-lg font-semibold mb-4">Create OKR Template</h3>
             
             <form wire:submit.prevent="createGoalTemplate" class="space-y-4">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -29,7 +35,7 @@
                         <label class="block text-sm font-medium text-gray-700 mb-1">Template Name *</label>
                         <input type="text" wire:model="name" 
                                class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                               placeholder="Q1 2025 Goals">
+                               placeholder="Q1 2025 OKR">
                         @error('name') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
                     </div>
 
@@ -62,7 +68,7 @@
                     <label class="block text-sm font-medium text-gray-700 mb-1">Description</label>
                     <textarea wire:model="description" rows="3"
                               class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                              placeholder="Brief description of this goal setting period..."></textarea>
+                              placeholder="Brief description of this OKR setting period..."></textarea>
                     @error('description') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
                 </div>
 
@@ -70,7 +76,7 @@
                     <label class="block text-sm font-medium text-gray-700 mb-1">Instructions for Employees</label>
                     <textarea wire:model="instructions" rows="4"
                               class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                              placeholder="Provide clear instructions on how employees should set their goals..."></textarea>
+                              placeholder="Provide clear instructions on how employees should set their OKR..."></textarea>
                     @error('instructions') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
                 </div>
 
@@ -91,7 +97,7 @@
     <!-- Goal Templates List -->
     <div class="bg-white rounded-lg shadow">
         <div class="px-6 py-4 border-b border-gray-200">
-            <h3 class="text-lg font-semibold text-gray-900">Goal Templates</h3>
+            <h3 class="text-lg font-semibold text-gray-900">OKR Templates</h3>
         </div>
         
         @if($templates->count() > 0)
@@ -127,8 +133,11 @@
                             <div class="flex items-center space-x-2">
                                 @if(!$template->is_published)
                                     <button wire:click="publishTemplate({{ $template->id }})" 
+                                            wire:loading.attr="disabled"
+                                            wire:loading.class="opacity-50 cursor-not-allowed"
                                             class="bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded text-sm">
-                                        Publish & Activate
+                                        <span wire:loading.remove wire:target="publishTemplate">Publish & Activate</span>
+                                        <span wire:loading wire:target="publishTemplate">Publishing...</span>
                                     </button>
                                 @elseif($template->is_active)
                                     <button wire:click="deactivateTemplate({{ $template->id }})" 
@@ -159,8 +168,8 @@
                 <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
                 </svg>
-                <p class="text-gray-500 mt-2">No goal templates created yet.</p>
-                <p class="text-sm text-gray-400">Create your first goal template to get started.</p>
+                <p class="text-gray-500 mt-2">No OKR templates created yet.</p>
+                <p class="text-sm text-gray-400">Create your first OKR template to get started.</p>
             </div>
         @endif
     </div>

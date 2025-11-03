@@ -14,7 +14,7 @@ beforeEach(function () {
     ]);
     
     $this->goalTemplate = GoalTemplate::create([
-        'name' => 'Test Goal Template',
+        'name' => 'Test OKR Template',
         'period' => 'Q1 2025',
         'description' => 'Test Description',
         'instructions' => 'Test Instructions',
@@ -25,27 +25,24 @@ beforeEach(function () {
     ]);
 });
 
-test('saveDraft handles empty target_date by setting default date', function () {
+test('saveDraft saves OKR data correctly', function () {
     $this->actingAs($this->user);
     
     $component = Livewire::test(EmployeeGoalForm::class, ['templateId' => $this->goalTemplate->id]);
     
-    // Set goal item data with empty target_date
+    // Set OKR item data
     $component->set('goalItems.0', [
         'id' => null,
-        'title' => 'Test Goal',
+        'title' => 'Test OKR',
         'description' => 'Test Description',
         'success_criteria' => 'Test Criteria',
-        'priority' => 'High',
-        'target_date' => '', // Empty target_date
-        'category' => 'Performance',
         'weightage' => 50,
     ]);
     
     // Call saveDraft
     $component->call('saveDraft');
     
-    // Verify goal item was saved with default target_date
+    // Verify OKR item was saved
     $employeeGoal = EmployeeGoal::where('user_id', $this->user->id)
         ->where('goal_template_id', $this->goalTemplate->id)
         ->first();
@@ -54,99 +51,99 @@ test('saveDraft handles empty target_date by setting default date', function () 
     
     $goalItem = $employeeGoal->goalItems()->first();
     expect($goalItem)->not->toBeNull();
-    expect($goalItem->title)->toBe('Test Goal');
-    expect($goalItem->target_date)->not->toBeNull();
-    
-    // Verify target_date is set to 30 days from now (within 1 day tolerance)
-    $expectedDate = now()->addDays(30);
-    $actualDate = Carbon::parse($goalItem->target_date);
-    expect($actualDate->diffInDays($expectedDate))->toBeLessThanOrEqual(1);
+    expect($goalItem->title)->toBe('Test OKR');
+    expect($goalItem->description)->toBe('Test Description');
+    expect($goalItem->success_criteria)->toBe('Test Criteria');
+    expect((float)$goalItem->weightage)->toBe(50.0);
 });
 
-test('saveDraft preserves user-specified target_date when provided', function () {
+test('saveDraft handles multiple OKRs correctly', function () {
     $this->actingAs($this->user);
     
     $component = Livewire::test(EmployeeGoalForm::class, ['templateId' => $this->goalTemplate->id]);
     
-    $userSpecifiedDate = now()->addDays(60)->format('Y-m-d');
+    // Add a second OKR
+    $component->call('addGoalItem');
     
-    // Set goal item data with user-specified target_date
+    // Set data for both OKRs
     $component->set('goalItems.0', [
         'id' => null,
-        'title' => 'Test Goal',
-        'description' => 'Test Description',
-        'success_criteria' => 'Test Criteria',
-        'priority' => 'High',
-        'target_date' => $userSpecifiedDate,
-        'category' => 'Performance',
-        'weightage' => 50,
+        'title' => 'First OKR',
+        'description' => 'First Description',
+        'success_criteria' => 'First Criteria',
+        'weightage' => 60,
+    ]);
+    
+    $component->set('goalItems.1', [
+        'id' => null,
+        'title' => 'Second OKR',
+        'description' => 'Second Description',
+        'success_criteria' => 'Second Criteria',
+        'weightage' => 40,
     ]);
     
     // Call saveDraft
     $component->call('saveDraft');
     
-    // Verify goal item was saved with user-specified target_date
+    // Verify both OKRs were saved
     $employeeGoal = EmployeeGoal::where('user_id', $this->user->id)
         ->where('goal_template_id', $this->goalTemplate->id)
         ->first();
     
-    $goalItem = $employeeGoal->goalItems()->first();
-    expect($goalItem->target_date->format('Y-m-d'))->toBe($userSpecifiedDate);
+    expect($employeeGoal->goalItems()->count())->toBe(2);
+    expect($component->get('totalWeightage'))->toBe(100.0);
 });
 
-test('saveDraft does not cause database constraint violations with null target_date', function () {
+test('saveDraft handles partial data correctly', function () {
     $this->actingAs($this->user);
     
     $component = Livewire::test(EmployeeGoalForm::class, ['templateId' => $this->goalTemplate->id]);
     
-    // Set goal item data with null target_date (simulating empty form field)
+    // Set OKR item data with minimal information (simulating partial form completion)
     $component->set('goalItems.0', [
         'id' => null,
-        'title' => 'Test Goal',
+        'title' => 'Test OKR',
         'description' => '',
         'success_criteria' => '',
-        'priority' => 'Medium',
-        'target_date' => null,
-        'category' => 'Performance',
         'weightage' => 0,
     ]);
     
-    // This should not throw a database constraint violation
+    // This should save successfully as a draft
     $component->call('saveDraft');
     
-    // Verify the goal was saved successfully
+    // Verify the OKR was saved successfully
     $employeeGoal = EmployeeGoal::where('user_id', $this->user->id)
         ->where('goal_template_id', $this->goalTemplate->id)
         ->first();
     
     expect($employeeGoal->goalItems()->count())->toBe(1);
+    expect($employeeGoal->goalItems()->first()->title)->toBe('Test OKR');
 });
 
-test('submitGoals validates target_date is not null before submission', function () {
+test('submitGoals validates required fields before submission', function () {
     $this->actingAs($this->user);
     
     $component = Livewire::test(EmployeeGoalForm::class, ['templateId' => $this->goalTemplate->id]);
     
-    // Set goal item data with empty target_date
+    // Set OKR item data with missing required fields
     $component->set('goalItems', [[
         'id' => null,
-        'title' => 'Test Goal',
+        'title' => '', // Empty title
         'description' => 'Test Description',
-        'success_criteria' => 'Test Criteria',
-        'priority' => 'High',
-        'target_date' => '', // Empty target_date
-        'category' => 'Performance',
+        'success_criteria' => '', // Empty success criteria
         'weightage' => 100,
     ]]);
     
-    // Attempt to submit goals
+    // Attempt to submit OKRs
     $component->call('submitGoals');
     
-    // Check if there are validation errors
-    expect($component->get('validationErrors'))->not->toBeEmpty();
-    expect($component->get('validationErrors')[0])->toContain('Target date is required for submission');
+    // Should have validation errors
+    $component->assertHasErrors([
+        'goalItems.0.title',
+        'goalItems.0.success_criteria'
+    ]);
     
-    // Verify goal was not submitted
+    // Verify OKR was not submitted
     $employeeGoal = EmployeeGoal::where('user_id', $this->user->id)
         ->where('goal_template_id', $this->goalTemplate->id)
         ->first();
@@ -154,150 +151,42 @@ test('submitGoals validates target_date is not null before submission', function
     expect($employeeGoal->status)->not->toBe('submitted');
 });
 
-test('submitGoals shows clear error message when target_date is missing', function () {
+test('submitGoals succeeds with complete OKR data', function () {
     $this->actingAs($this->user);
     
     $component = Livewire::test(EmployeeGoalForm::class, ['templateId' => $this->goalTemplate->id]);
     
-    // Set multiple goal items with missing target dates
+    // Set complete OKR data
     $component->set('goalItems', [
         [
             'id' => null,
-            'title' => 'Goal 1',
+            'title' => 'OKR 1',
             'description' => 'Description 1',
             'success_criteria' => 'Criteria 1',
-            'priority' => 'High',
-            'target_date' => '', // Empty
-            'category' => 'Performance',
-            'weightage' => 50,
+            'weightage' => 60,
         ],
         [
             'id' => null,
-            'title' => 'Goal 2',
+            'title' => 'OKR 2',
             'description' => 'Description 2',
             'success_criteria' => 'Criteria 2',
-            'priority' => 'Medium',
-            'target_date' => '', // Empty
-            'category' => 'Development',
-            'weightage' => 50,
+            'weightage' => 40,
         ]
     ]);
     
-    // Attempt to submit goals
-    $component->call('submitGoals');
-    
-    // Should show specific error messages for each goal
-    $validationErrors = $component->get('validationErrors');
-    expect($validationErrors)->toHaveCount(2);
-    expect($validationErrors[0])->toContain('Goal 1: Target date is required for submission');
-    expect($validationErrors[1])->toContain('Goal 2: Target date is required for submission');
-});
-
-test('submitGoals succeeds with system-generated default dates', function () {
-    $this->actingAs($this->user);
-    
-    $component = Livewire::test(EmployeeGoalForm::class, ['templateId' => $this->goalTemplate->id]);
-    
-    // First save as draft with empty target_date (will get system default)
-    $component->set('goalItems', [[
-        'id' => null,
-        'title' => 'Test Goal',
-        'description' => 'Test Description',
-        'success_criteria' => 'Test Criteria',
-        'priority' => 'High',
-        'target_date' => '', // Empty - will get system default
-        'category' => 'Performance',
-        'weightage' => 100,
-    ]]);
-    
-    $component->call('saveDraft');
-    
-    // Get the saved goal item to get its ID and default date
-    $employeeGoal = EmployeeGoal::where('user_id', $this->user->id)
-        ->where('goal_template_id', $this->goalTemplate->id)
-        ->first();
-    
-    $goalItem = $employeeGoal->goalItems()->first();
-    $defaultDate = $goalItem->target_date->format('Y-m-d');
-    
-    // Now try to submit with the system-generated default date (should succeed now)
-    $component->set('goalItems', [[
-        'id' => $goalItem->id,
-        'title' => 'Test Goal',
-        'description' => 'Test Description',
-        'success_criteria' => 'Test Criteria',
-        'priority' => 'High',
-        'target_date' => $defaultDate, // System-generated default (now allowed)
-        'category' => 'Performance',
-        'weightage' => 100,
-    ]]);
-    
-    $component->call('submitGoals');
-    
-    // Should succeed since we simplified validation
-    $component->assertRedirect(route('dashboard'));
-    
-    // Verify goal was submitted
-    $employeeGoal->refresh();
-    expect($employeeGoal->status)->toBe('submitted');
-});
-
-test('submitGoals validates invalid date format', function () {
-    $this->actingAs($this->user);
-    
-    $component = Livewire::test(EmployeeGoalForm::class, ['templateId' => $this->goalTemplate->id]);
-    
-    // Set goal item data with invalid target_date (November 31st doesn't exist)
-    $component->set('goalItems', [[
-        'id' => null,
-        'title' => 'Test Goal',
-        'description' => 'Test Description',
-        'success_criteria' => 'Test Criteria',
-        'priority' => 'High',
-        'target_date' => '2026-11-31', // Invalid date
-        'category' => 'Performance',
-        'weightage' => 100,
-    ]]);
-    
-    // Attempt to submit goals
-    $component->call('submitGoals');
-    
-    // Should show validation error about invalid date
-    $validationErrors = $component->get('validationErrors');
-    expect($validationErrors)->not->toBeEmpty();
-    expect($validationErrors[0])->toContain('Invalid date format');
-});
-
-test('submitGoals succeeds with user-specified target_dates', function () {
-    $this->actingAs($this->user);
-    
-    $component = Livewire::test(EmployeeGoalForm::class, ['templateId' => $this->goalTemplate->id]);
-    
-    $userSpecifiedDate = now()->addDays(60)->format('Y-m-d');
-    
-    // Set goal item data with user-specified target_date
-    $component->set('goalItems.0', [
-        'id' => null,
-        'title' => 'Test Goal',
-        'description' => 'Test Description',
-        'success_criteria' => 'Test Criteria',
-        'priority' => 'High',
-        'target_date' => $userSpecifiedDate,
-        'category' => 'Performance',
-        'weightage' => 100,
-    ]);
-    
-    // Submit goals
+    // Submit OKRs
     $component->call('submitGoals');
     
     // Should succeed and redirect
     $component->assertRedirect(route('dashboard'));
     
-    // Verify goal was submitted
+    // Verify OKRs were submitted
     $employeeGoal = EmployeeGoal::where('user_id', $this->user->id)
         ->where('goal_template_id', $this->goalTemplate->id)
         ->first();
     
     expect($employeeGoal->status)->toBe('submitted');
     expect($employeeGoal->submitted_at)->not->toBeNull();
+    expect($employeeGoal->goalItems()->count())->toBe(2);
 });
+

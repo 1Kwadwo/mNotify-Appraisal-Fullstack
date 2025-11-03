@@ -13,7 +13,7 @@
         <livewire:alert-banner />
     </div>
     
-    <!-- Appraisal and Goal Access -->
+    <!-- Appraisal and OKR Access -->
     <div class="mb-8">
         <livewire:appraisal-dashboard />
     </div>

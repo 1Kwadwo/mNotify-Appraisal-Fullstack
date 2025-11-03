@@ -73,7 +73,7 @@
         </div>
     @endif
 
-    <!-- Goal Setting Section for Employees -->
+    <!-- OKR Setting Section for Employees -->
     @if($activeGoalTemplate && $activeGoalTemplate->isAvailableForSubmission())
         @php
             $userGoal = $userGoals->where('goal_template_id', $activeGoalTemplate->id)->first();
@@ -88,23 +88,23 @@
                 </div>
                 <h2 class="text-2xl font-bold text-blue-900 mb-2">
                     @if($userGoal && $userGoal->status === 'submitted')
-                        Goals Submitted Successfully
+                        OKR Submitted Successfully
                     @elseif($userGoal && $userGoal->status === 'draft')
-                        Continue Your Goal Setting
+                        Continue Your OKR Setting
                     @else
-                        Set Your Quarterly Goals
+                        Set Your Quarterly OKR (Objectives and Key Results)
                     @endif
                 </h2>
                 <p class="text-blue-700 mb-6">{{ $activeGoalTemplate->name }} ({{ $activeGoalTemplate->period }})</p>
                 
                 @if($userGoal && $userGoal->status === 'submitted')
                     <div class="bg-green-100 border border-green-300 rounded-lg p-4 mb-4">
-                        <p class="text-green-800 font-medium">✅ Goals submitted on {{ $userGoal->submitted_at->format('M d, Y') }}</p>
-                        <p class="text-green-700 text-sm">HR will review your goals and provide feedback.</p>
+                        <p class="text-green-800 font-medium">✅ OKR submitted on {{ $userGoal->submitted_at->format('M d, Y') }}</p>
+                        <p class="text-green-700 text-sm">HR will review your OKR and provide feedback.</p>
                     </div>
                     <button wire:click="accessGoalForm" 
                             class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-semibold">
-                        View Submitted Goals
+                        View Submitted OKR
                     </button>
                 @else
                     <button wire:click="accessGoalForm" 
@@ -117,9 +117,9 @@
                             @endif
                         </svg>
                         @if($userGoal && $userGoal->status === 'draft')
-                            Continue Goal Setting
+                            Continue OKR Setting
                         @else
-                            Start Goal Setting
+                            Start OKR Setting
                         @endif
                     </button>
                 @endif
@@ -146,7 +146,7 @@
                     <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
                 </svg>
             </div>
-            <h3 class="text-lg font-semibold text-red-900 mb-2">Goal Setting Period Ended</h3>
+            <h3 class="text-lg font-semibold text-red-900 mb-2">OKR Setting Period Ended</h3>
             <p class="text-red-700">{{ $activeGoalTemplate->name }} deadline has passed ({{ $activeGoalTemplate->deadline->format('M d, Y') }})</p>
         </div>
     @endif

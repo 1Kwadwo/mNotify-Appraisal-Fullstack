@@ -50,25 +50,34 @@ class HRGoalManager extends Component
         $this->reset(['name', 'period', 'description', 'instructions', 'start_date', 'deadline']);
         $this->showCreateForm = false;
         
-        session()->flash('message', 'Goal template created successfully!');
+        session()->flash('message', 'OKR template created successfully!');
     }
 
     public function publishTemplate($templateId)
     {
-        $template = GoalTemplate::findOrFail($templateId);
-        
-        // Deactivate other templates first
-        GoalTemplate::where('id', '!=', $templateId)->update([
-            'is_active' => false,
-            'is_published' => false
-        ]);
-        
-        $template->update([
-            'is_active' => true,
-            'is_published' => true,
-        ]);
+        try {
+            $template = GoalTemplate::find($templateId);
+            if (!$template) {
+                session()->flash('error', 'Template not found.');
+                return;
+            }
+            
+            // Deactivate other templates first
+            GoalTemplate::where('id', '!=', $templateId)->update([
+                'is_active' => false,
+                'is_published' => false
+            ]);
+            
+            $template->update([
+                'is_active' => true,
+                'is_published' => true,
+            ]);
 
-        session()->flash('message', "Goal template '{$template->name}' published and activated!");
+            session()->flash('message', "OKR template '{$template->name}' published and activated!");
+            
+        } catch (\Exception $e) {
+            session()->flash('error', 'Error publishing template: ' . $e->getMessage());
+        }
     }
 
     public function deactivateTemplate($templateId)
@@ -79,7 +88,7 @@ class HRGoalManager extends Component
             'is_published' => false,
         ]);
 
-        session()->flash('message', "Goal template '{$template->name}' deactivated!");
+        session()->flash('message', "OKR template '{$template->name}' deactivated!");
     }
 
     public function deleteTemplate($templateId)
@@ -87,8 +96,10 @@ class HRGoalManager extends Component
         $template = GoalTemplate::findOrFail($templateId);
         $template->delete();
 
-        session()->flash('message', 'Goal template deleted successfully!');
+        session()->flash('message', 'OKR template deleted successfully!');
     }
+    
+
 
     public function render()
     {

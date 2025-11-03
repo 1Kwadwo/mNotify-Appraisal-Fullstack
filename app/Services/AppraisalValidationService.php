@@ -90,29 +90,23 @@ class AppraisalValidationService
     {
         $allErrors = [];
 
-        // Validate KPI section
-        $kpiErrors = self::validateSection('kpi', $kpiData, $isManager);
-        if (!empty($kpiErrors)) {
-            $allErrors['PART A: KEY PERFORMANCE INDICATORS'] = $kpiErrors;
-        }
-
         // Validate Competency section
         $competencyErrors = self::validateSection('competency', $competencyData, $isManager);
         if (!empty($competencyErrors)) {
-            $allErrors['PART B: COMPETENCIES'] = $competencyErrors;
+            $allErrors['PART A: COMPETENCIES'] = $competencyErrors;
         }
 
         // Validate Training section
         $trainingErrors = self::validateSection('training', $trainingData, $isManager);
         if (!empty($trainingErrors)) {
-            $allErrors['PART C: TRAINING & DEVELOPMENT NEEDS'] = $trainingErrors;
+            $allErrors['PART B: TRAINING & DEVELOPMENT NEEDS'] = $trainingErrors;
         }
 
         // Validate Managerial section (if manager)
         if ($isManager && !empty($managerialData)) {
             $managerialErrors = self::validateSection('managerial', $managerialData, $isManager);
             if (!empty($managerialErrors)) {
-                $allErrors['PART D: MANAGERIAL SKILLS'] = $managerialErrors;
+                $allErrors['PART C: MANAGERIAL SKILLS'] = $managerialErrors;
             }
         }
 

@@ -98,12 +98,12 @@ class AppraisalDashboard extends Component
     public function accessGoalForm()
     {
         if (!$this->activeGoalTemplate) {
-            session()->flash('error', 'No active goal template available.');
+            session()->flash('error', 'No active OKR template available.');
             return;
         }
 
         if (!$this->activeGoalTemplate->isAvailableForSubmission()) {
-            session()->flash('error', 'Goal submission period has ended.');
+            session()->flash('error', 'OKR submission period has ended.');
             return;
         }
 
