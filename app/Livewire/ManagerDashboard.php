@@ -5,12 +5,14 @@ namespace App\Livewire;
 use Livewire\Component;
 use App\Models\Appraisal;
 use App\Models\AppraisalTemplate;
+use App\Models\GoalTemplate;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 
 class ManagerDashboard extends Component
 {
     public $activeTemplate;
+    public $activeGoalTemplate;
     public $myAppraisals;
     public $teamAppraisals;
     public $pendingReviews;
@@ -19,6 +21,9 @@ class ManagerDashboard extends Component
     public function mount()
     {
         $this->activeTemplate = AppraisalTemplate::where('is_active', true)->first();
+        $this->activeGoalTemplate = GoalTemplate::where('is_active', true)
+            ->where('is_published', true)
+            ->first();
         $this->loadManagerData();
     }
 

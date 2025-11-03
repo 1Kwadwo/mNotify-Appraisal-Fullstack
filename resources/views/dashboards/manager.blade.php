@@ -13,6 +13,12 @@
         <livewire:alert-banner />
     </div>
     
+    <!-- Appraisal and Goal Access -->
+    <div class="mb-8">
+        <livewire:appraisal-dashboard />
+    </div>
+    
+    <!-- Manager-specific Dashboard -->
     <livewire:manager-dashboard />
 </div>
 @endsection

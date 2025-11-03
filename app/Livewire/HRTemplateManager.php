@@ -103,19 +103,30 @@ class HRTemplateManager extends Component
         session()->flash('message', 'Active template updated successfully!');
     }
 
+    public function deactivateTemplate($templateId)
+    {
+        $template = AppraisalTemplate::findOrFail($templateId);
+        $template->update(['is_active' => false]);
+        
+        $this->loadTemplates();
+        session()->flash('message', "Template '{$template->name}' has been deactivated successfully!");
+    }
+
     public function deleteTemplate($templateId)
     {
         $template = AppraisalTemplate::findOrFail($templateId);
         
         // Check if template has associated appraisals
-        if ($template->appraisals()->count() > 0) {
-            session()->flash('error', 'Cannot delete template with existing appraisals.');
+        $appraisalCount = $template->appraisals()->count();
+        if ($appraisalCount > 0) {
+            session()->flash('error', "Cannot delete template '{$template->name}' because it has {$appraisalCount} existing appraisal(s). You can deactivate it instead to prevent new appraisals from being created.");
             return;
         }
         
+        $templateName = $template->name;
         $template->delete();
         $this->loadTemplates();
-        session()->flash('message', 'Template deleted successfully!');
+        session()->flash('message', "Template '{$templateName}' deleted successfully!");
     }
 
     public function render()

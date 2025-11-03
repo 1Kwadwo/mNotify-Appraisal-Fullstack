@@ -117,7 +117,13 @@
                             </div>
                             
                             <div class="flex items-center space-x-2">
-                                @if(!$template->is_active)
+                                @if($template->is_active)
+                                    <button wire:click="deactivateTemplate({{ $template->id }})" 
+                                            onclick="return confirm('Are you sure you want to deactivate this template? This will make it unavailable for new appraisals.')"
+                                            class="bg-orange-600 hover:bg-orange-700 text-white px-3 py-1 rounded text-sm">
+                                        Deactivate
+                                    </button>
+                                @else
                                     <button wire:click="toggleActive({{ $template->id }})" 
                                             class="bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded text-sm">
                                         Activate
@@ -130,6 +136,10 @@
                                             class="bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded text-sm">
                                         Delete
                                     </button>
+                                @else
+                                    <span class="text-sm text-gray-500 italic">
+                                        Cannot delete ({{ $template->appraisals()->count() }} appraisals exist)
+                                    </span>
                                 @endif
                             </div>
                         </div>
