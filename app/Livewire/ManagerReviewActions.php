@@ -102,14 +102,26 @@ class ManagerReviewActions extends Component
 
     public function canReturnAppraisal()
     {
-        return $this->appraisal->canBeReturned() && 
-               (Auth::user()->isManager() || Auth::user()->isHR() || Auth::user()->isCEO());
+        // Check if appraisal can be returned and user has manager/HR/CEO role
+        $hasPermission = $this->appraisal->canBeReturned() && 
+                        (Auth::user()->isManager() || Auth::user()->isHR() || Auth::user()->isCEO());
+        
+        // Prevent managers from returning their own appraisals
+        $isOwnAppraisal = $this->appraisal->user_id === Auth::id();
+        
+        return $hasPermission && !$isOwnAppraisal;
     }
 
     public function canApproveAppraisal()
     {
-        return $this->appraisal->status === 'submitted' && 
-               (Auth::user()->isManager() || Auth::user()->isHR() || Auth::user()->isCEO());
+        // Check if appraisal is in submitted status and user has manager/HR/CEO role
+        $hasPermission = $this->appraisal->status === 'submitted' && 
+                        (Auth::user()->isManager() || Auth::user()->isHR() || Auth::user()->isCEO());
+        
+        // Prevent managers from approving their own appraisals
+        $isOwnAppraisal = $this->appraisal->user_id === Auth::id();
+        
+        return $hasPermission && !$isOwnAppraisal;
     }
 
     public function render()

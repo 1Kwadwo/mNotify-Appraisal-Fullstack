@@ -122,6 +122,11 @@ class Appraisal extends Model
         return $this->belongsTo(User::class, 'returned_by_manager_id');
     }
 
+    public function emailLogs()
+    {
+        return $this->hasMany(EmailLog::class);
+    }
+
     // Helper methods for workflow status
     public function isEditableByEmployee()
     {

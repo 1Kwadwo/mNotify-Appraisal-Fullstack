@@ -181,7 +181,7 @@ new #[Layout('components.layouts.mnotify-auth')] class extends Component {
         <!-- Additional Info -->
         <div class="mt-6 pt-6 border-t border-gray-200 text-center">
             <p class="text-sm text-gray-500">
-                Need access? Contact your HR administrator
+                Need access? <a href="mailto:hr@mnotify.com?subject=Access Request - mNotify Performance Management System" class="text-orange-600 hover:text-orange-500 underline">Contact your HR administrator</a>
             </p>
         </div>
     </div>

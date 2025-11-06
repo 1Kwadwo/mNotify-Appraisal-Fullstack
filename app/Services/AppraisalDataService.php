@@ -62,10 +62,11 @@ class AppraisalDataService
                 'target_level' => $training->target_level ?? '',
                 'priority' => $training->priority ?? 'Medium',
                 'deadline' => $training->deadline ? (is_string($training->deadline) ? $training->deadline : $training->deadline->format('Y-m-d')) : '',
+                'certificate_path' => $training->certificate_path ?? '',
             ];
         })->toArray();
 
-        return empty($data) ? [['skill_area' => '', 'current_level' => '', 'target_level' => '', 'priority' => 'Medium', 'deadline' => '']] : $data;
+        return empty($data) ? [['skill_area' => '', 'current_level' => '', 'target_level' => '', 'priority' => 'Medium', 'deadline' => '', 'certificate_path' => '']] : $data;
     }
 
     private static function loadManagerialData(Appraisal $appraisal): array
@@ -152,6 +153,7 @@ class AppraisalDataService
                     'target_level' => $row['target_level'] ?? '',
                     'priority' => $row['priority'] ?? 'Medium',
                     'deadline' => !empty($row['deadline']) ? $row['deadline'] : null,
+                    'certificate_path' => $row['certificate_path'] ?? '',
                     'weaknesses_identified' => $row['skill_area'] ?? '', // Backward compatibility
                 ]);
             }

@@ -52,7 +52,7 @@ class AppraisalDashboard extends Component
                 ->orderBy('updated_at', 'desc')
                 ->get();
         } elseif ($user->isCEO()) {
-            $this->pendingApprovals = Appraisal::where('status', 'ceo_review')
+            $this->pendingApprovals = Appraisal::whereIn('status', ['ceo_review', 'ceo_final_review'])
                 ->with(['user', 'manager', 'template'])
                 ->orderBy('updated_at', 'desc')
                 ->get();
@@ -72,18 +72,22 @@ class AppraisalDashboard extends Component
 
         $user = Auth::user();
         
-        // Check if user already has a draft appraisal for this template
-        $existingDraftAppraisal = Appraisal::where('user_id', $user->id)
+        // Check if user already has any appraisal for this template
+        $existingAppraisal = Appraisal::where('user_id', $user->id)
             ->where('template_id', $this->activeTemplate->id)
-            ->where('status', 'draft')
             ->first();
 
-        if ($existingDraftAppraisal) {
-            // If there's a draft, continue working on it
-            return redirect()->route('appraisals.show', $existingDraftAppraisal->id);
+        if ($existingAppraisal) {
+            // If there's a draft, continue editing it
+            if ($existingAppraisal->status === 'draft') {
+                return redirect()->route('appraisals.show', $existingAppraisal->id);
+            } else {
+                // If it's submitted or in any other status, view it in read-only mode
+                return redirect()->route('appraisals.view', $existingAppraisal->id);
+            }
         }
 
-        // Always create a new appraisal - allow multiple appraisals per template
+        // Create a new appraisal only if none exists for this template
         $appraisal = Appraisal::create([
             'user_id' => $user->id,
             'template_id' => $this->activeTemplate->id,

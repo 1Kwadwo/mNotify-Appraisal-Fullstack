@@ -40,8 +40,8 @@ class CEOReviewForm extends Component
             abort(403, 'You are not authorized to perform CEO review.');
         }
         
-        // Check if appraisal is ready for CEO review (comes from Manager)
-        if ($this->appraisal->status !== 'ceo_review') {
+        // Check if appraisal is ready for CEO review
+        if (!in_array($this->appraisal->status, ['ceo_review', 'ceo_final_review'])) {
             abort(403, 'This appraisal is not ready for CEO review.');
         }
         
@@ -95,37 +95,26 @@ class CEOReviewForm extends Component
         // Calculate final total score
         $this->calculateFinalScore();
         
-        // Check if this is a manager's own appraisal
-        $isManagerAppraisal = $this->appraisal->user->isManager() || $this->appraisal->user->isCEO();
+        // Prepare review data
+        $reviewData = [
+            'ceo_comments' => $this->ceoComments,
+            'strategic_notes' => $this->strategicNotes,
+            'ceo_overall_rating' => $this->ceoOverallRating,
+            'performance_recommendation' => $this->performanceRecommendation,
+        ];
         
-        if ($isManagerAppraisal) {
-            // For managers: CEO approval is final
-            $this->appraisal->update([
-                'ceo_comments' => $this->ceoComments,
-                'strategic_notes' => $this->strategicNotes,
-                'ceo_overall_rating' => $this->ceoOverallRating,
-                'performance_recommendation' => $this->performanceRecommendation,
-                'status' => 'completed', // Final approval for managers
-                'approved_by_ceo_at' => now(),
-                'completed_at' => now(),
-            ]);
+        // Use the new workflow service to handle CEO review completion with email notifications
+        $result = \App\Services\AppraisalWorkflowService::handleCEOReviewCompletion($this->appraisal, $reviewData);
+        
+        if ($result['success']) {
+            // Send additional notifications for completed appraisals (HR only)
+            if ($result['status'] === 'completed') {
+                $this->sendApprovalNotifications();
+            }
             
-            // Send completion notifications
-            $this->sendApprovalNotifications();
-            
-            session()->flash('message', 'Manager appraisal approved and completed by CEO.');
+            session()->flash('message', $result['message']);
         } else {
-            // For regular employees: Send to HR for final review
-            $this->appraisal->update([
-                'ceo_comments' => $this->ceoComments,
-                'strategic_notes' => $this->strategicNotes,
-                'ceo_overall_rating' => $this->ceoOverallRating,
-                'performance_recommendation' => $this->performanceRecommendation,
-                'status' => 'hr_review', // Send to HR for final review
-                'approved_by_ceo_at' => now(),
-            ]);
-            
-            session()->flash('message', 'Employee appraisal reviewed and forwarded to HR for final approval.');
+            session()->flash('error', $result['message']);
         }
         
         return redirect()->route('dashboard');
@@ -218,7 +207,7 @@ class CEOReviewForm extends Component
     private function sendBulkCEOApprovalNotifications()
     {
         // Get all employees who have submitted appraisals (excluding the current one being approved)
-        $submittedAppraisals = Appraisal::whereIn('status', ['submitted', 'hr_review', 'completed'])
+        $submittedAppraisals = Appraisal::whereIn('status', ['submitted', 'ceo_review', 'ceo_final_review', 'hr_review', 'completed'])
             ->where('id', '!=', $this->appraisal->id)
             ->with('user')
             ->get();

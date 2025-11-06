@@ -142,13 +142,20 @@ class EmployeeGoalForm extends Component
         // Save all items first
         $this->saveDraft();
         
-        // Submit to HR
+        // OKR workflow: All users submit directly to HR (different from appraisal workflow)
+        $user = Auth::user();
+        $status = 'submitted';
+        $message = 'OKR (Objectives and Key Results) submitted successfully! HR will review your OKR.';
+        
+        // All roles (employee, manager, CEO, HR) submit OKRs directly to HR
+        // OKRs don't follow the same approval chain as appraisals
+        
         $this->employeeGoal->update([
-            'status' => 'submitted',
+            'status' => $status,
             'submitted_at' => now(),
         ]);
         
-        session()->flash('message', 'OKR (Objectives and Key Results) submitted successfully! HR will review your OKR.');
+        session()->flash('message', $message);
         return redirect()->route('dashboard');
     }
 

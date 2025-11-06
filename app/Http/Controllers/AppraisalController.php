@@ -93,7 +93,7 @@ class AppraisalController extends Controller
                          ->with('success', 'Appraisal created successfully.');
     }
 
-    // Show single appraisal
+    // Show single appraisal (editable form)
     public function show($id)
     {
         $appraisal = Appraisal::with(['kpis', 'competencies', 'template', 'user'])->findOrFail($id);
@@ -107,6 +107,22 @@ class AppraisalController extends Controller
         }
         
         return view('appraisals.show', compact('appraisal'));
+    }
+
+    // View single appraisal (read-only)
+    public function view($id)
+    {
+        $appraisal = Appraisal::with(['kpis', 'competencies', 'trainingNeeds', 'managerialSkills', 'template', 'user', 'manager'])->findOrFail($id);
+        
+        // Check if user can view this appraisal
+        $user = Auth::user();
+        if ($appraisal->user_id !== $user->id && 
+            $appraisal->manager_id !== $user->id && 
+            !$user->isHR() && !$user->isCEO()) {
+            abort(403, 'Unauthorized access to this appraisal.');
+        }
+        
+        return view('appraisals.view', compact('appraisal'));
     }
 
     // Employee submits appraisal

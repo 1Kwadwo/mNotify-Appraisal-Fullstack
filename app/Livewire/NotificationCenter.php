@@ -111,7 +111,7 @@ class NotificationCenter extends Component
 
         // Submitted appraisals status
         $submittedAppraisals = Appraisal::where('user_id', $user->id)
-            ->whereIn('status', ['submitted', 'ceo_review', 'hr_review'])
+            ->whereIn('status', ['submitted', 'ceo_review', 'ceo_final_review', 'hr_review'])
             ->count();
 
         if ($submittedAppraisals > 0) {
@@ -206,7 +206,7 @@ class NotificationCenter extends Component
         }
 
         // System statistics
-        $totalActiveAppraisals = Appraisal::whereIn('status', ['draft', 'submitted', 'ceo_review', 'hr_review'])->count();
+        $totalActiveAppraisals = Appraisal::whereIn('status', ['draft', 'submitted', 'ceo_review', 'ceo_final_review', 'hr_review'])->count();
         
         if ($totalActiveAppraisals > 0) {
             $this->notifications[] = [

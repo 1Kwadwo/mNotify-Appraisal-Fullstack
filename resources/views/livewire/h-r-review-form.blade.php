@@ -24,6 +24,22 @@
             {{ session('message') }}
         </div>
     @endif
+    
+    @if (session()->has('error'))
+        <div class="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+            {{ session('error') }}
+        </div>
+    @endif
+    
+    @if ($errors->any())
+        <div class="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+            <ul class="list-disc list-inside">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
     <!-- Performance Summary -->
     <div class="bg-gradient-to-r from-blue-50 to-purple-50 border border-blue-200 rounded-lg p-6 mb-8">
@@ -249,7 +265,8 @@
                             <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-r">Current Level</th>
                             <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-r">Target Level</th>
                             <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-r">Priority</th>
-                            <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Deadline</th>
+                            <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-r">Deadline</th>
+                            <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Certificate</th>
                         </tr>
                     </thead>
                     <tbody class="bg-white divide-y divide-gray-200">
@@ -275,8 +292,22 @@
                                         N/A
                                     @endif
                                 </td>
-                                <td class="px-4 py-4 text-sm text-center">
+                                <td class="px-4 py-4 text-sm text-center border-r">
                                     {{ $training->deadline ? \Carbon\Carbon::parse($training->deadline)->format('M d, Y') : 'N/A' }}
+                                </td>
+                                <td class="px-4 py-4 text-sm text-center">
+                                    @if($training->certificate_path)
+                                        <a href="{{ Storage::url($training->certificate_path) }}" 
+                                           target="_blank" 
+                                           class="inline-flex items-center px-3 py-1 bg-blue-100 text-blue-800 text-xs font-medium rounded-full hover:bg-blue-200 transition-colors">
+                                            <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                                            </svg>
+                                            View Certificate
+                                        </a>
+                                    @else
+                                        <span class="text-gray-400 text-xs">No certificate</span>
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach
@@ -500,16 +531,32 @@
         </div>
     </div>
 
+    <!-- Test Button for Debugging -->
+    <div class="mb-4">
+        <button wire:click="testButton" 
+                class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded font-medium">
+            Test Button (Debug)
+        </button>
+    </div>
+
     <!-- Action Buttons -->
     <div class="flex justify-between">
         <button wire:click="sendBackToManager" 
-                class="bg-red-600 hover:bg-red-700 text-white px-6 py-3 rounded-lg font-medium">
-            Send Back to Manager
+                wire:loading.attr="disabled"
+                wire:loading.class="opacity-50 cursor-not-allowed"
+                onclick="console.log('Send Back to Manager clicked')"
+                class="bg-red-600 hover:bg-red-700 text-white px-6 py-3 rounded-lg font-medium disabled:opacity-50">
+            <span wire:loading.remove wire:target="sendBackToManager">Send Back to Manager</span>
+            <span wire:loading wire:target="sendBackToManager">Processing...</span>
         </button>
         
         <button wire:click="approveAppraisal" 
-                class="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg font-medium">
-            Final Approval & Complete
+                wire:loading.attr="disabled"
+                wire:loading.class="opacity-50 cursor-not-allowed"
+                onclick="console.log('Final Approval clicked')"
+                class="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg font-medium disabled:opacity-50">
+            <span wire:loading.remove wire:target="approveAppraisal">Final Approval & Complete</span>
+            <span wire:loading wire:target="approveAppraisal">Processing...</span>
         </button>
     </div>
 </div>

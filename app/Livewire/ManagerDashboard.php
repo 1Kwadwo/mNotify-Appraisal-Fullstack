@@ -6,6 +6,7 @@ use Livewire\Component;
 use App\Models\Appraisal;
 use App\Models\AppraisalTemplate;
 use App\Models\GoalTemplate;
+use App\Models\EmployeeGoal;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 
@@ -14,6 +15,7 @@ class ManagerDashboard extends Component
     public $activeTemplate;
     public $activeGoalTemplate;
     public $myAppraisals;
+    public $myGoals;
     public $teamAppraisals;
     public $pendingReviews;
     public $teamStats;
@@ -40,6 +42,12 @@ class ManagerDashboard extends Component
         // Get manager's own appraisals
         $this->myAppraisals = Appraisal::where('user_id', $user->id)
             ->with(['template'])
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        // Get manager's own goals
+        $this->myGoals = EmployeeGoal::where('user_id', $user->id)
+            ->with(['goalTemplate'])
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -102,6 +110,7 @@ class ManagerDashboard extends Component
     {
         $this->loadManagerData();
         session()->flash('message', 'Dashboard refreshed successfully!');
+    
     }
 
     public function createAppraisal()
@@ -131,6 +140,34 @@ class ManagerDashboard extends Component
         ]);
 
         return redirect()->route('appraisals.show', $appraisal->id);
+    }
+
+    public function createGoal()
+    {
+        if (!$this->activeGoalTemplate) {
+            session()->flash('error', 'No active goal template available.');
+            return;
+        }
+
+        $user = Auth::user();
+        
+        // Check if manager already has a goal for this template
+        $existingGoal = EmployeeGoal::where('user_id', $user->id)
+            ->where('goal_template_id', $this->activeGoalTemplate->id)
+            ->first();
+
+        if ($existingGoal) {
+            return redirect()->route('goals.form', $this->activeGoalTemplate->id);
+        }
+
+        // Create new goal for manager
+        $goal = EmployeeGoal::create([
+            'user_id' => $user->id,
+            'goal_template_id' => $this->activeGoalTemplate->id,
+            'status' => 'draft',
+        ]);
+
+        return redirect()->route('goals.form', $this->activeGoalTemplate->id);
     }
 
     public function render()

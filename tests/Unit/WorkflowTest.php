@@ -2,7 +2,7 @@
 
 namespace Tests\Unit;
 
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 use App\Models\Appraisal;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;

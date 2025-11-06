@@ -117,6 +117,24 @@
                             </div>
                             
                             <div class="flex items-center space-x-2">
+                                <!-- Publish/Unpublish Button -->
+                                @if($template->is_published)
+                                    <button wire:click="unpublishTemplate({{ $template->id }})" 
+                                            onclick="return confirm('Are you sure you want to unpublish this template? Employees will no longer receive notifications about it.')"
+                                            class="bg-purple-600 hover:bg-purple-700 text-white px-3 py-1 rounded text-sm">
+                                        Unpublish
+                                    </button>
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
+                                        Published
+                                    </span>
+                                @else
+                                    <button wire:click="publishTemplate({{ $template->id }})" 
+                                            onclick="return confirm('Are you sure you want to publish this template? All employees will receive email notifications to complete their appraisals.')"
+                                            class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-sm">
+                                        📧 Publish & Notify
+                                    </button>
+                                @endif
+
                                 @if($template->is_active)
                                     <button wire:click="deactivateTemplate({{ $template->id }})" 
                                             onclick="return confirm('Are you sure you want to deactivate this template? This will make it unavailable for new appraisals.')"

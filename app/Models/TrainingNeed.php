@@ -17,6 +17,7 @@ class TrainingNeed extends Model
         'target_level',
         'priority',
         'deadline',
+        'certificate_path',
         // Legacy fields
         'weaknesses_identified',
         'intervention_strategies',

@@ -43,8 +43,19 @@ class HRReviewForm extends Component
         }
         
         // Check if appraisal is in the right status
+        \Log::info('HRReviewForm mount', [
+            'appraisal_id' => $this->appraisal->id,
+            'current_status' => $this->appraisal->status,
+            'user_role' => Auth::user()->role
+        ]);
+        
         if ($this->appraisal->status !== 'hr_review') {
-            abort(403, 'This appraisal is not ready for HR review.');
+            \Log::warning('Appraisal not ready for HR review', [
+                'appraisal_id' => $this->appraisal->id,
+                'current_status' => $this->appraisal->status,
+                'expected_status' => 'hr_review'
+            ]);
+            abort(403, 'This appraisal is not ready for HR review. Current status: ' . $this->appraisal->status);
         }
         
         // Load existing HR data if any
@@ -62,54 +73,112 @@ class HRReviewForm extends Component
 
     public function approveAppraisal()
     {
-        $this->validate();
-        
-        // Calculate final total score
-        $finalScores = $this->calculateFinalScore();
-        
-        // Record audit trail for HR approval
-        $this->recordAuditTrail('HR_FINAL_APPROVAL', [
-            'hr_overall_rating' => $this->hrOverallRating,
-            'final_recommendation' => $this->finalRecommendation,
-            'salary_increase' => $this->salaryIncrease,
-            'promotion_recommendation' => $this->promotionRecommendation,
-            'performance_improvement' => $this->performanceImprovement,
-            'training_budget_approved' => $this->trainingBudgetApproved,
-            'final_scores' => $finalScores
-        ]);
-        
-        // Update appraisal with HR final approval
-        $this->appraisal->update([
-            'hr_comments' => $this->hrComments,
-            'hr_overall_rating' => $this->hrOverallRating,
-            'final_recommendation' => $this->finalRecommendation,
-            'salary_increase_percentage' => $this->salaryIncrease,
-            'promotion_recommendation' => $this->promotionRecommendation,
-            'performance_improvement_plan' => $this->performanceImprovement,
-            'training_budget_approved' => $this->trainingBudgetApproved,
-            'hr_final_score' => $finalScores['hr_final_score'],
-            'status' => 'completed', // HR final approval
-            'hr_id' => Auth::id(),
-            'completed_at' => now()
-        ]);
-        
-        session()->flash('message', 'Appraisal completed and finalized by HR!');
-        return redirect()->route('dashboard');
+        try {
+            \Log::info('HR Approval button clicked', ['user_id' => Auth::id(), 'appraisal_id' => $this->appraisal->id]);
+            
+            // Validate all required fields for approval
+            $this->validate([
+                'hrComments' => 'required|string|min:20',
+                'hrOverallRating' => 'required|integer|min:1|max:5',
+                'finalRecommendation' => 'required|string',
+                'salaryIncrease' => 'nullable|numeric|min:0|max:100',
+                'trainingBudgetApproved' => 'nullable|numeric|min:0',
+            ]);
+            
+            // Calculate final total score
+            $finalScores = $this->calculateFinalScore();
+            
+            // Record audit trail for HR approval
+            $this->recordAuditTrail('HR_FINAL_APPROVAL', [
+                'hr_overall_rating' => $this->hrOverallRating,
+                'final_recommendation' => $this->finalRecommendation,
+                'salary_increase' => $this->salaryIncrease,
+                'promotion_recommendation' => $this->promotionRecommendation,
+                'performance_improvement' => $this->performanceImprovement,
+                'training_budget_approved' => $this->trainingBudgetApproved,
+                'final_scores' => $finalScores
+            ]);
+            
+            // Prepare review data
+            $reviewData = [
+                'hr_comments' => $this->hrComments,
+                'hr_overall_rating' => $this->hrOverallRating,
+                'final_recommendation' => $this->finalRecommendation,
+                'salary_increase_percentage' => $this->salaryIncrease,
+                'promotion_recommendation' => $this->promotionRecommendation,
+                'performance_improvement_plan' => $this->performanceImprovement,
+                'training_budget_approved' => $this->trainingBudgetApproved,
+                'total_score' => $finalScores['hr_final_score'],
+                'hr_id' => Auth::id(),
+            ];
+            
+            // Use the new workflow service to handle HR review completion with email notifications
+            $result = \App\Services\AppraisalWorkflowService::handleHRReviewCompletion($this->appraisal, $reviewData);
+            
+            if ($result['success']) {
+                \Log::info('HR Approval completed successfully', ['appraisal_id' => $this->appraisal->id]);
+                session()->flash('message', $result['message']);
+            } else {
+                session()->flash('error', $result['message']);
+            }
+            
+            return redirect()->route('dashboard');
+            
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            \Log::warning('HR Approval validation failed', [
+                'errors' => $e->errors(),
+                'appraisal_id' => $this->appraisal->id,
+                'user_id' => Auth::id()
+            ]);
+            throw $e; // Re-throw validation exceptions to show errors
+            
+        } catch (\Exception $e) {
+            \Log::error('HR Approval failed', [
+                'error' => $e->getMessage(),
+                'appraisal_id' => $this->appraisal->id,
+                'user_id' => Auth::id()
+            ]);
+            
+            session()->flash('error', 'Failed to approve appraisal: ' . $e->getMessage());
+        }
     }
 
     public function sendBackToManager()
     {
-        $this->validate([
-            'hrComments' => 'required|string|min:10'
-        ]);
-        
-        $this->appraisal->update([
-            'hr_comments' => $this->hrComments,
-            'status' => 'submitted' // Send back to manager for revision
-        ]);
-        
-        session()->flash('message', 'Appraisal sent back to manager for revision.');
-        return redirect()->route('dashboard');
+        try {
+            \Log::info('Send Back to Manager button clicked', ['user_id' => Auth::id(), 'appraisal_id' => $this->appraisal->id]);
+            
+            $this->validate([
+                'hrComments' => 'required|string|min:10'
+            ]);
+            
+            // Update appraisal status and send notifications
+            $updateData = [
+                'hr_comments' => $this->hrComments,
+                'returned_by_hr_id' => Auth::id(),
+                'returned_at' => now()
+            ];
+            
+            $success = \App\Services\AppraisalWorkflowService::updateAppraisalStatus($this->appraisal, 'submitted', $updateData);
+            
+            if ($success) {
+                \Log::info('Send Back to Manager completed successfully', ['appraisal_id' => $this->appraisal->id]);
+                session()->flash('message', 'Appraisal sent back to manager for revision.');
+            } else {
+                session()->flash('error', 'Failed to send back to manager. Please try again.');
+            }
+            
+            return redirect()->route('dashboard');
+            
+        } catch (\Exception $e) {
+            \Log::error('Send Back to Manager failed', [
+                'error' => $e->getMessage(),
+                'appraisal_id' => $this->appraisal->id,
+                'user_id' => Auth::id()
+            ]);
+            
+            session()->flash('error', 'Failed to send back to manager: ' . $e->getMessage());
+        }
     }
 
     private function calculateFinalScore()
@@ -136,11 +205,8 @@ class HRReviewForm extends Component
         $hrAdjustmentFactor = $this->hrOverallRating ? ($this->hrOverallRating / 5.0) : 1.0;
         $hrFinalScore = $totalScore * $hrAdjustmentFactor;
         
-        $this->appraisal->update([
-            'manager_score' => $totalScore,
-            'hr_final_score' => $hrFinalScore,
-            'total_score' => $hrFinalScore
-        ]);
+        // Don't update scores here, just calculate them
+        // The total_score will be updated in the main update call
         
         return [
             'kpi_score' => round($kpiScore, 2),
@@ -236,6 +302,12 @@ class HRReviewForm extends Component
         if ($score >= 3.0) return ['level' => 'Meets Expectations', 'color' => 'yellow'];
         if ($score >= 2.0) return ['level' => 'Below Expectations', 'color' => 'orange'];
         return ['level' => 'Poor Performance', 'color' => 'red'];
+    }
+
+    public function testButton()
+    {
+        \Log::info('Test button clicked successfully', ['user_id' => Auth::id()]);
+        session()->flash('message', 'Test button works! Buttons are functional.');
     }
 
     public function render()

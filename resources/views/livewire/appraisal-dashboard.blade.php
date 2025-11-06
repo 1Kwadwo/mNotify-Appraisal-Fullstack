@@ -16,49 +16,89 @@
     <!-- Employee Hero Section -->
     @if($activeTemplate)
         @php
+            $existingAppraisal = $userAppraisals->where('template_id', $activeTemplate->id)->first();
             $draftAppraisal = $userAppraisals->where('template_id', $activeTemplate->id)->where('status', 'draft')->first();
         @endphp
         
-        <!-- Always show the orange Create/Continue button -->
-        <div class="bg-gradient-to-r from-orange-50 to-orange-100 border border-orange-200 rounded-lg p-8 text-center">
-            <div class="max-w-md mx-auto">
-                <div class="w-16 h-16 bg-orange-500 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <svg class="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 20 20">
-                        <path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clip-rule="evenodd"/>
-                    </svg>
-                </div>
-                <h2 class="text-2xl font-bold text-orange-900 mb-2">
-                    @if($draftAppraisal)
-                        Continue Your Performance Review
-                    @else
-                        Ready for Your Performance Review?
+        <!-- STANDALONE PERFORMANCE REVIEW CARD - COMPLETELY INDEPENDENT -->
+        <div class="bg-white rounded-2xl shadow-lg hover:shadow-xl border border-orange-200 overflow-hidden mb-16 transform hover:scale-[1.02] transition-all duration-300">
+            <div class="bg-gradient-to-r from-orange-300 via-orange-400 to-orange-500 px-6 py-4 cursor-pointer" wire:click="createAppraisal">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center">
+                        <div class="w-10 h-10 bg-white/20 backdrop-blur-sm rounded-xl flex items-center justify-center mr-3 shadow-lg">
+                            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-bold text-white">
+                                @if($existingAppraisal && $existingAppraisal->status !== 'draft')
+                                    View Your Review
+                                @elseif($draftAppraisal)
+                                    Continue Your Review
+                                @else
+                                    Performance Review
+                                @endif
+                            </h3>
+                            <p class="text-orange-50 text-sm font-medium">{{ $activeTemplate->name }} • {{ $activeTemplate->period }}</p>
+                        </div>
+                    </div>
+                    @if($existingAppraisal && $existingAppraisal->status !== 'draft')
+                        <div class="text-right">
+                            <span class="inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold bg-white/20 backdrop-blur-sm text-white shadow-lg">
+                                @if($existingAppraisal->status === 'submitted') 
+                                    <div class="w-1.5 h-1.5 bg-yellow-300 rounded-full mr-1.5 animate-pulse"></div>
+                                    Under Review
+                                @elseif($existingAppraisal->status === 'ceo_review') 
+                                    <div class="w-1.5 h-1.5 bg-purple-300 rounded-full mr-1.5 animate-pulse"></div>
+                                    CEO Review
+                                @elseif($existingAppraisal->status === 'hr_final_review') 
+                                    <div class="w-1.5 h-1.5 bg-blue-300 rounded-full mr-1.5 animate-pulse"></div>
+                                    HR Review
+                                @elseif($existingAppraisal->status === 'completed') 
+                                    <div class="w-1.5 h-1.5 bg-green-300 rounded-full mr-1.5"></div>
+                                    Completed
+                                @endif
+                            </span>
+                        </div>
                     @endif
-                </h2>
-                <p class="text-orange-700 mb-6">{{ $activeTemplate->name }} ({{ $activeTemplate->period }})</p>
+                </div>
+            </div>
+            
+            <div class="px-6 py-4 bg-gradient-to-b from-white to-orange-50/70 cursor-pointer" wire:click="createAppraisal">
+                <div class="flex items-center justify-between">
+                    <div class="flex-1 mr-4">
+                        <p class="text-gray-600 font-medium text-sm">
+                            @if($existingAppraisal && $existingAppraisal->status !== 'draft')
+                                Review your submitted performance evaluation
+                            @elseif($draftAppraisal)
+                                Continue working on your performance evaluation
+                            @else
+                                Start your performance evaluation for this period
+                            @endif
+                        </p>
+                    </div>
                 
                 <button wire:click="createAppraisal" 
-                        class="bg-orange-600 hover:bg-orange-700 text-white px-8 py-4 rounded-lg font-semibold text-lg shadow-lg transition-all transform hover:scale-105">
-                    <svg class="w-6 h-6 inline mr-3" fill="currentColor" viewBox="0 0 20 20">
-                        @if($draftAppraisal)
-                            <path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd"/>
+                        class="bg-gradient-to-r from-orange-400 to-orange-500 hover:from-orange-500 hover:to-orange-600 text-white px-4 py-2 rounded-lg text-sm font-bold transition-all duration-300 inline-flex items-center shadow-lg hover:shadow-xl transform hover:scale-105">
+                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        @if($existingAppraisal && $existingAppraisal->status !== 'draft')
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 616 0z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                        @elseif($draftAppraisal)
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
                         @else
-                            <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
                         @endif
                     </svg>
-                    @if($draftAppraisal)
-                        Continue Draft
+                    @if($existingAppraisal && $existingAppraisal->status !== 'draft')
+                        View Review
+                    @elseif($draftAppraisal)
+                        Continue Review
                     @else
-                        Start New Appraisal
+                        Start Review
                     @endif
                 </button>
-                
-                <p class="text-sm text-orange-600 mt-4">
-                    @if($draftAppraisal)
-                        Continue working on your draft appraisal
-                    @else
-                        Create a fresh performance evaluation
-                    @endif
-                </p>
             </div>
         </div>
     @else
@@ -73,81 +113,136 @@
         </div>
     @endif
 
-    <!-- OKR Setting Section for Employees -->
+    <!-- COMPLETELY SEPARATE OKR SECTION - INDEPENDENT FROM APPRAISAL -->
     @if($activeGoalTemplate && $activeGoalTemplate->isAvailableForSubmission())
         @php
             $userGoal = $userGoals->where('goal_template_id', $activeGoalTemplate->id)->first();
         @endphp
         
-        <div class="bg-gradient-to-r from-blue-50 to-blue-100 border border-blue-200 rounded-lg p-8 text-center mt-6">
-            <div class="max-w-md mx-auto">
-                <div class="w-16 h-16 bg-blue-500 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <svg class="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 20 20">
-                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-8.293l-3-3a1 1 0 00-1.414 1.414L10.586 9.5 9.293 8.207a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4a1 1 0 00-1.414-1.414L11 9.586z" clip-rule="evenodd"/>
-                    </svg>
-                </div>
-                <h2 class="text-2xl font-bold text-blue-900 mb-2">
-                    @if($userGoal && $userGoal->status === 'submitted')
-                        OKR Submitted Successfully
-                    @elseif($userGoal && $userGoal->status === 'draft')
-                        Continue Your OKR Setting
-                    @else
-                        Set Your Quarterly OKR (Objectives and Key Results)
-                    @endif
-                </h2>
-                <p class="text-blue-700 mb-6">{{ $activeGoalTemplate->name }} ({{ $activeGoalTemplate->period }})</p>
-                
-                @if($userGoal && $userGoal->status === 'submitted')
-                    <div class="bg-green-100 border border-green-300 rounded-lg p-4 mb-4">
-                        <p class="text-green-800 font-medium">✅ OKR submitted on {{ $userGoal->submitted_at->format('M d, Y') }}</p>
-                        <p class="text-green-700 text-sm">HR will review your OKR and provide feedback.</p>
+        <!-- STANDALONE OKR CARD - NO CONNECTION TO APPRAISAL CARD -->
+        <div class="mt-16 bg-white rounded-2xl shadow-lg hover:shadow-xl border border-gray-200 overflow-hidden transform hover:scale-[1.02] transition-all duration-300">
+            <!-- Compact Header -->
+            <div class="bg-gradient-to-r from-slate-600 to-slate-700 px-6 py-4 cursor-pointer" wire:click="accessGoalForm">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center">
+                        <div class="w-10 h-10 bg-white/20 backdrop-blur-sm rounded-xl flex items-center justify-center mr-3 shadow-lg">
+                            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-bold text-white">
+                                @if($userGoal && $userGoal->status === 'submitted')
+                                    OKR Submitted
+                                @elseif($userGoal && $userGoal->status === 'draft')
+                                    Continue OKR
+                                @else
+                                    Quarterly OKR
+                                @endif
+                            </h3>
+                            <p class="text-slate-100 text-sm font-medium">{{ $activeGoalTemplate->name }} • {{ $activeGoalTemplate->period }}</p>
+                        </div>
                     </div>
-                    <button wire:click="accessGoalForm" 
-                            class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-semibold">
-                        View Submitted OKR
-                    </button>
+                    @if($userGoal && $userGoal->status === 'submitted')
+                        <div class="text-right">
+                            <span class="inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold bg-white/20 backdrop-blur-sm text-white shadow-lg">
+                                <div class="w-1.5 h-1.5 bg-green-300 rounded-full mr-1.5 animate-pulse"></div>
+                                Submitted
+                            </span>
+                        </div>
+                    @endif
+                </div>
+            </div>
+            
+            <!-- Compact Content Area -->
+            <div class="px-6 py-4 bg-gradient-to-b from-white to-slate-50/30 cursor-pointer" wire:click="accessGoalForm">
+                @if($userGoal && $userGoal->status === 'submitted')
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center text-sm text-gray-700">
+                            <div class="w-6 h-6 bg-green-100 rounded-lg flex items-center justify-center mr-3 shadow-sm">
+                                <svg class="w-3 h-3 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                                </svg>
+                            </div>
+                            <div>
+                                <span class="font-bold">Submitted {{ $userGoal->submitted_at->format('M d, Y') }}</span>
+                                <span class="block text-xs text-gray-500">HR will review and provide feedback</span>
+                            </div>
+                        </div>
+                        <button wire:click="accessGoalForm" 
+                                class="bg-gradient-to-r from-slate-600 to-slate-700 hover:from-slate-700 hover:to-slate-800 text-white px-4 py-2 rounded-lg text-sm font-bold transition-all duration-300 inline-flex items-center shadow-lg hover:shadow-xl transform hover:scale-105">
+                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 616 0z"></path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                            </svg>
+                            View
+                        </button>
+                    </div>
                 @else
-                    <button wire:click="accessGoalForm" 
-                            class="bg-blue-600 hover:bg-blue-700 text-white px-8 py-4 rounded-lg font-semibold text-lg shadow-lg transition-all transform hover:scale-105">
-                        <svg class="w-6 h-6 inline mr-3" fill="currentColor" viewBox="0 0 20 20">
+                    <div class="flex items-center justify-between">
+                        <div class="flex-1 mr-6">
+                            <p class="text-gray-700 font-medium text-base">
+                                @if($userGoal && $userGoal->status === 'draft')
+                                    Continue setting your objectives and key results
+                                @else
+                                    Set your objectives and key results for this quarter
+                                @endif
+                            </p>
+                            <div class="flex items-center text-sm text-gray-500 mt-2">
+                                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                </svg>
+                                <span>Due: {{ $activeGoalTemplate->deadline->format('M d, Y') }}</span>
+                                @if($activeGoalTemplate->deadline->diffInDays(now()) <= 3)
+                                    <span class="ml-2 text-red-600 font-bold bg-red-50 px-2 py-1 rounded-lg">• Due soon!</span>
+                                @endif
+                            </div>
+                        </div>
+                        <button wire:click="accessGoalForm" 
+                                class="bg-gradient-to-r from-slate-600 to-slate-700 hover:from-slate-700 hover:to-slate-800 text-white px-6 py-3 rounded-xl text-base font-bold transition-all duration-300 inline-flex items-center shadow-lg hover:shadow-xl transform hover:scale-105">
+                            <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                @if($userGoal && $userGoal->status === 'draft')
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                                @else
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
+                                @endif
+                            </svg>
                             @if($userGoal && $userGoal->status === 'draft')
-                                <path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd"/>
+                                Continue
                             @else
-                                <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"/>
+                                Start
                             @endif
-                        </svg>
-                        @if($userGoal && $userGoal->status === 'draft')
-                            Continue OKR Setting
-                        @else
-                            Start OKR Setting
-                        @endif
-                    </button>
+                        </button>
+                    </div>
                 @endif
                 
-                <p class="text-sm text-blue-600 mt-4">
-                    Deadline: {{ $activeGoalTemplate->deadline->format('M d, Y H:i') }}
-                    @if($activeGoalTemplate->deadline->diffInDays(now()) <= 3)
-                        <span class="text-red-600 font-medium">⚠️ Due soon!</span>
-                    @endif
-                </p>
-                
                 @if($activeGoalTemplate->instructions)
-                    <div class="mt-4 text-left bg-white rounded-lg p-4 border border-blue-200">
-                        <h4 class="font-semibold text-blue-900 mb-2">Instructions:</h4>
-                        <p class="text-sm text-blue-800">{{ $activeGoalTemplate->instructions }}</p>
+                    <div class="mt-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                        <div class="flex items-start">
+                            <div class="flex-shrink-0">
+                                <svg class="w-5 h-5 text-blue-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                </svg>
+                            </div>
+                            <div class="ml-3">
+                                <h4 class="text-sm font-semibold text-blue-900 mb-1">Instructions</h4>
+                                <p class="text-sm text-blue-800">{{ $activeGoalTemplate->instructions }}</p>
+                            </div>
+                        </div>
                     </div>
                 @endif
             </div>
         </div>
     @elseif($activeGoalTemplate && $activeGoalTemplate->isExpired())
-        <div class="bg-red-50 border border-red-200 rounded-lg p-6 text-center mt-6">
-            <div class="w-12 h-12 bg-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
-                <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
+        <!-- STANDALONE EXPIRED OKR CARD - COMPLETELY SEPARATE -->
+        <div class="mt-16 bg-gradient-to-r from-red-500 to-red-600 border border-red-200 rounded-2xl p-8 text-center shadow-lg hover:shadow-xl transform hover:scale-[1.02] transition-all duration-300">
+            <div class="w-20 h-20 bg-white/20 backdrop-blur-sm rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg">
+                <svg class="w-10 h-10 text-white" fill="currentColor" viewBox="0 0 20 20">
                     <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
                 </svg>
             </div>
-            <h3 class="text-lg font-semibold text-red-900 mb-2">OKR Setting Period Ended</h3>
-            <p class="text-red-700">{{ $activeGoalTemplate->name }} deadline has passed ({{ $activeGoalTemplate->deadline->format('M d, Y') }})</p>
+            <h3 class="text-2xl font-bold text-white mb-3">OKR Setting Period Ended</h3>
+            <p class="text-white/90 text-lg">{{ $activeGoalTemplate->name }} deadline has passed ({{ $activeGoalTemplate->deadline->format('M d, Y') }})</p>
         </div>
     @endif
 @else
@@ -244,10 +339,17 @@
                                     @endif
                                 </div>
                             </div>
-                            <a href="{{ route('appraisals.show', $appraisal->id) }}" 
-                               class="text-orange-600 hover:text-orange-700 font-medium transition-colors">
-                                View Details →
-                            </a>
+                            @if($appraisal->status === 'draft' && $appraisal->user_id === auth()->id())
+                                <a href="{{ route('appraisals.show', $appraisal->id) }}" 
+                                   class="text-orange-600 hover:text-orange-700 font-medium transition-colors">
+                                    Continue Editing →
+                                </a>
+                            @else
+                                <a href="{{ route('appraisals.view', $appraisal->id) }}" 
+                                   class="text-orange-600 hover:text-orange-700 font-medium transition-colors">
+                                    View Details →
+                                </a>
+                            @endif
                         </div>
                     @endforeach
                 </div>

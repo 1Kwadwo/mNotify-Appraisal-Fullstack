@@ -1,0 +1,112 @@
+<?php
+
+namespace Tests\Unit\Services;
+
+use Tests\TestCase;
+use App\Services\ChartDataProvider;
+
+class ChartDataProviderTest extends TestCase
+{
+    public function test_format_development_progression_chart()
+    {
+        $developmentData = [
+            'quarterly_data' => [
+                '2024-Q1' => [
+                    'total_needs' => 3,
+                    'high_priority' => 1,
+                    'with_certificates' => 1,
+                ],
+                '2024-Q2' => [
+                    'total_needs' => 2,
+                    'high_priority' => 2,
+                    'with_certificates' => 2,
+                ],
+            ],
+        ];
+
+        $result = ChartDataProvider::formatDevelopmentProgressionChart($developmentData);
+
+        $this->assertEquals('bar', $result['type']);
+        $this->assertArrayHasKey('data', $result);
+        $this->assertArrayHasKey('options', $result);
+        
+        // Check labels
+        $this->assertEquals(['2024-Q1', '2024-Q2'], $result['data']['labels']);
+        
+        // Check datasets
+        $this->assertCount(3, $result['data']['datasets']);
+        $this->assertEquals('Total Development Needs', $result['data']['datasets'][0]['label']);
+        $this->assertEquals([3, 2], $result['data']['datasets'][0]['data']);
+    }
+
+    public function test_format_competency_progression_chart()
+    {
+        $competencyProgression = [
+            '2024-Q1' => 3.5,
+            '2024-Q2' => 4.0,
+            '2024-Q3' => 4.2,
+        ];
+
+        $result = ChartDataProvider::formatCompetencyProgressionChart($competencyProgression);
+
+        $this->assertEquals('line', $result['type']);
+        $this->assertArrayHasKey('data', $result);
+        $this->assertArrayHasKey('options', $result);
+        
+        // Check labels and data
+        $this->assertEquals(['2024-Q1', '2024-Q2', '2024-Q3'], $result['data']['labels']);
+        $this->assertEquals([3.5, 4.0, 4.2], $result['data']['datasets'][0]['data']);
+        $this->assertEquals('Competency Score', $result['data']['datasets'][0]['label']);
+    }
+
+    public function test_format_training_completion_chart()
+    {
+        $developmentData = [
+            'quarterly_data' => [
+                '2024-Q1' => [
+                    'total_needs' => 4,
+                    'with_certificates' => 3,
+                ],
+                '2024-Q2' => [
+                    'total_needs' => 2,
+                    'with_certificates' => 1,
+                ],
+            ],
+        ];
+
+        $result = ChartDataProvider::formatTrainingCompletionChart($developmentData);
+
+        $this->assertEquals('doughnut', $result['type']);
+        $this->assertArrayHasKey('data', $result);
+        $this->assertArrayHasKey('options', $result);
+        
+        // Check data - total completed: 4, total pending: 2
+        $this->assertEquals([4, 2], $result['data']['datasets'][0]['data']);
+        $this->assertEquals(['Completed Training', 'Pending Training'], $result['data']['labels']);
+    }
+
+    public function test_format_development_roi_chart()
+    {
+        $developmentROI = [
+            'completion_rate' => 75.0,
+            'performance_improvement' => 0.5,
+        ];
+
+        $competencyTrend = [
+            'percent_change' => 10.0,
+        ];
+
+        $result = ChartDataProvider::formatDevelopmentROIChart($developmentROI, $competencyTrend);
+
+        $this->assertEquals('radar', $result['type']);
+        $this->assertArrayHasKey('data', $result);
+        $this->assertArrayHasKey('options', $result);
+        
+        // Check that data array has 5 elements (for 5 metrics)
+        $this->assertCount(5, $result['data']['datasets'][0]['data']);
+        $this->assertCount(5, $result['data']['labels']);
+        
+        // Check first metric (completion rate) is preserved
+        $this->assertEquals(75.0, $result['data']['datasets'][0]['data'][0]);
+    }
+}

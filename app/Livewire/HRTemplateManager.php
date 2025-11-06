@@ -129,6 +129,52 @@ class HRTemplateManager extends Component
         session()->flash('message', "Template '{$templateName}' deleted successfully!");
     }
 
+    public function publishTemplate($templateId)
+    {
+        try {
+            $template = AppraisalTemplate::findOrFail($templateId);
+            
+            if ($template->isPublished()) {
+                session()->flash('error', "Template '{$template->name}' is already published!");
+                return;
+            }
+            
+            $message = "New performance appraisal template for {$template->period} is now available. Please complete your appraisal within 7 days.";
+            
+            if ($template->publish(Auth::user(), $message)) {
+                $this->loadTemplates();
+                session()->flash('message', "Template '{$template->name}' has been published successfully! All employees have been notified via email.");
+            } else {
+                session()->flash('error', "Failed to publish template '{$template->name}'. Please try again.");
+            }
+            
+        } catch (\Exception $e) {
+            session()->flash('error', "An error occurred while publishing the template: " . $e->getMessage());
+        }
+    }
+
+    public function unpublishTemplate($templateId)
+    {
+        try {
+            $template = AppraisalTemplate::findOrFail($templateId);
+            
+            if (!$template->isPublished()) {
+                session()->flash('error', "Template '{$template->name}' is not published!");
+                return;
+            }
+            
+            if ($template->unpublish()) {
+                $this->loadTemplates();
+                session()->flash('message', "Template '{$template->name}' has been unpublished successfully!");
+            } else {
+                session()->flash('error', "Failed to unpublish template '{$template->name}'. Please try again.");
+            }
+            
+        } catch (\Exception $e) {
+            session()->flash('error', "An error occurred while unpublishing the template: " . $e->getMessage());
+        }
+    }
+
     public function render()
     {
         return view('livewire.h-r-template-manager');

@@ -58,6 +58,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/appraisals/create', [AppraisalController::class, 'create'])->name('appraisals.create');
     Route::post('/appraisals', [AppraisalController::class, 'store'])->name('appraisals.store');
     Route::get('/appraisals/{id}', [AppraisalController::class, 'show'])->name('appraisals.show');
+    Route::get('/appraisals/{id}/view', [AppraisalController::class, 'view'])->name('appraisals.view');
     Route::put('/appraisals/{id}', [AppraisalController::class, 'update'])->name('appraisals.update');
     Route::post('/appraisals/{id}/submit', [AppraisalController::class, 'submitForReview'])->name('appraisals.submit');
     Route::post('/appraisals/{id}/manager-approve', [AppraisalController::class, 'managerApprove'])->name('appraisals.managerApprove');
@@ -87,6 +88,30 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/goals/{templateId}/submissions', function ($templateId) {
         return view('goals.hr-submissions', ['templateId' => $templateId]);
     })->name('goals.submissions');
+    
+    // Employee Analytics routes (HR only)
+    Route::get('/analytics/employee/{employeeId?}', function ($employeeId = null) {
+        // Simple role check
+        if (!auth()->check() || auth()->user()->role !== 'hr') {
+            abort(403, 'Access denied. HR role required.');
+        }
+        return view('analytics.employee', compact('employeeId'));
+    })->name('analytics.employee');
+    
+    // Drill-down routes for detailed analysis
+    Route::get('/analytics/employee/{employeeId}/okr/{quarter}', function ($employeeId, $quarter) {
+        if (!auth()->check() || auth()->user()->role !== 'hr') {
+            abort(403, 'Access denied. HR role required.');
+        }
+        return view('analytics.employee-okr-detail', compact('employeeId', 'quarter'));
+    })->name('analytics.employee.okr');
+    
+    Route::get('/analytics/employee/{employeeId}/competency/{quarter}', function ($employeeId, $quarter) {
+        if (!auth()->check() || auth()->user()->role !== 'hr') {
+            abort(403, 'Access denied. HR role required.');
+        }
+        return view('analytics.employee-competency-detail', compact('employeeId', 'quarter'));
+    })->name('analytics.employee.competency');
 });
 
 // Temporary route to log in as any user by ID (for development/testing)
@@ -95,6 +120,8 @@ Route::get('/login-as/{id}', function ($id) {
     auth()->login($user);
     return redirect('/dashboard');
 })->name('login.as');
+
+
 
 // Settings routes (authenticated users only)
 Route::middleware(['auth'])->group(function () {

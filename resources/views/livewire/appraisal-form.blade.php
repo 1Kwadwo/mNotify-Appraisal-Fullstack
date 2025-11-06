@@ -1,6 +1,25 @@
-<div class="min-h-screen bg-gray-50">
+<div class="min-h-screen bg-gray-50 {{ $isReadOnly ? 'form-readonly' : '' }}">
     <!-- Custom Professional Styles -->
     <style>
+        /* Read-only form styles */
+        .form-readonly input,
+        .form-readonly textarea,
+        .form-readonly select,
+        .form-readonly button:not(.btn-navigation) {
+            pointer-events: none;
+            background-color: #f9fafb !important;
+            color: #6b7280 !important;
+            cursor: not-allowed;
+        }
+        
+        .form-readonly .btn-primary,
+        .form-readonly .btn-secondary {
+            display: none;
+        }
+        
+        .form-readonly .remove-row-btn {
+            display: none;
+        }
         .mnotify-gradient {
             background: linear-gradient(135deg, #ff6b35 0%, #f7931e 50%, #ff8c42 100%);
         }
@@ -96,6 +115,33 @@
                 
                 <!-- Status and Action Bar -->
                 <div class="mt-6 pt-6 border-t border-gray-200">
+                    <!-- Read-Only Notice -->
+                    @if($isReadOnly)
+                        <div class="mb-4 bg-blue-50 border border-blue-200 rounded-lg p-4">
+                            <div class="flex items-center">
+                                <svg class="w-5 h-5 text-blue-600 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                </svg>
+                                <div>
+                                    <h4 class="text-blue-900 font-medium">Read-Only Mode</h4>
+                                    <p class="text-blue-800 text-sm">
+                                        @if($appraisal->status === 'submitted')
+                                            This appraisal has been submitted and is now under review. No changes can be made unless it's returned for revision.
+                                        @elseif($appraisal->status === 'ceo_review')
+                                            This appraisal is currently under CEO review. No changes can be made unless it's returned for revision.
+                                        @elseif($appraisal->status === 'hr_review')
+                                            This appraisal is currently under HR review. No changes can be made unless it's returned for revision.
+                                        @elseif($appraisal->status === 'completed')
+                                            This appraisal has been completed and finalized. No further changes are allowed.
+                                        @else
+                                            This appraisal is currently read-only.
+                                        @endif
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
+                    
                     <!-- Status Badge -->
                     <div class="mb-4">
                         <div class="flex items-center justify-between">
@@ -371,19 +417,22 @@
                                             <td class="px-4 py-3">
                                                 <input type="text" wire:model="competencyData.{{ $index }}.competency_name" 
                                                        class="w-full border-gray-300 rounded-md input-focus text-sm" 
-                                                       placeholder="Enter competency name...">
+                                                       placeholder="Enter competency name..."
+                                                       {{ $isReadOnly ? 'disabled' : '' }}>
                                             </td>
                                             <td class="px-4 py-3">
                                                 <textarea wire:model="competencyData.{{ $index }}.description" 
                                                         class="w-full border-gray-300 rounded-md input-focus resize-none text-sm" 
                                                         rows="3" 
-                                                        placeholder="Describe the competency..."></textarea>
+                                                        placeholder="Describe the competency..."
+                                                        {{ $isReadOnly ? 'disabled' : '' }}></textarea>
                                             </td>
                                             <td class="px-4 py-3">
                                                 <textarea wire:model="competencyData.{{ $index }}.self_assessment" 
                                                         class="w-full border-gray-300 rounded-md input-focus resize-none text-sm" 
                                                         rows="3" 
-                                                        placeholder="Assess your competency level..."></textarea>
+                                                        placeholder="Assess your competency level..."
+                                                        {{ $isReadOnly ? 'disabled' : '' }}></textarea>
                                             </td>
                                             <td class="px-4 py-3">
                                                 <div class="relative">
@@ -405,9 +454,9 @@
                                                 </select>
                                             </td>
                                             <td class="px-4 py-3">
-                                                @if(count($this->competencyData) > 1)
+                                                @if(count($this->competencyData) > 1 && !$isReadOnly)
                                                     <button wire:click="removeCompetencyRow({{ $index }})" 
-                                                            class="inline-flex items-center px-3 py-1 border border-red-300 rounded-md text-sm text-red-700 bg-red-50 hover:bg-red-100 transition-colors">
+                                                            class="remove-row-btn inline-flex items-center px-3 py-1 border border-red-300 rounded-md text-sm text-red-700 bg-red-50 hover:bg-red-100 transition-colors">
                                                         <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
                                                         </svg>
@@ -423,6 +472,7 @@
                     </div>
                     
                     <div class="mt-4 flex justify-between items-center">
+                        @if(!$isReadOnly)
                         <button wire:click="addCompetencyRow" 
                                 class="btn-primary px-4 py-2 rounded-lg font-medium">
                             <svg class="w-4 h-4 mr-2 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -430,6 +480,7 @@
                             </svg>
                             Add New Competency
                         </button>
+                        @endif
                         
                         <div class="flex items-center space-x-4">
                             <div class="text-sm text-gray-600">
@@ -473,6 +524,7 @@
                                         <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Target Level</th>
                                         <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Priority</th>
                                         <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Deadline</th>
+                                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Certificate</th>
                                         <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Actions</th>
                                     </tr>
                                 </thead>
@@ -517,9 +569,32 @@
                                                        class="w-full border-gray-300 rounded-md input-focus text-sm">
                                             </td>
                                             <td class="px-4 py-3">
-                                                @if(count($this->trainingData) > 1)
+                                                <div class="space-y-2">
+                                                    <input type="file" 
+                                                           wire:model="trainingCertificates.{{ $index }}" 
+                                                           accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                                                           class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+                                                    @if(isset($this->trainingData[$index]['certificate_path']) && $this->trainingData[$index]['certificate_path'])
+                                                        <div class="flex items-center text-sm text-green-600">
+                                                            <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                                            </svg>
+                                                            <a href="{{ Storage::url($this->trainingData[$index]['certificate_path']) }}" target="_blank" class="hover:underline">
+                                                                View Certificate
+                                                            </a>
+                                                        </div>
+                                                    @endif
+                                                    @if(isset($trainingCertificates[$index]))
+                                                        <div class="text-xs text-gray-500">
+                                                            File selected: {{ $trainingCertificates[$index]->getClientOriginalName() }}
+                                                        </div>
+                                                    @endif
+                                                </div>
+                                            </td>
+                                            <td class="px-4 py-3">
+                                                @if(count($this->trainingData) > 1 && !$isReadOnly)
                                                     <button wire:click="removeTrainingRow({{ $index }})" 
-                                                            class="inline-flex items-center px-3 py-1 border border-red-300 rounded-md text-sm text-red-700 bg-red-50 hover:bg-red-100 transition-colors">
+                                                            class="remove-row-btn inline-flex items-center px-3 py-1 border border-red-300 rounded-md text-sm text-red-700 bg-red-50 hover:bg-red-100 transition-colors">
                                                         <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
                                                         </svg>
@@ -535,6 +610,7 @@
                     </div>
                     
                     <div class="mt-4 flex justify-between items-center">
+                        @if(!$isReadOnly)
                         <button wire:click="addTrainingRow" 
                                 class="btn-primary px-4 py-2 rounded-lg font-medium">
                             <svg class="w-4 h-4 mr-2 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -542,6 +618,7 @@
                             </svg>
                             Add Training Need
                         </button>
+                        @endif
                         
                         <div class="text-sm text-gray-600">
                             Progress: <span class="font-semibold">{{ $this->getSectionCompletionStatus('training')['progress'] }}%</span>
@@ -630,9 +707,9 @@
                                                 </select>
                                             </td>
                                             <td class="px-4 py-3">
-                                                @if(count($this->managerialData) > 1)
+                                                @if(count($this->managerialData) > 1 && !$isReadOnly)
                                                     <button wire:click="removeManagerialRow({{ $index }})" 
-                                                            class="inline-flex items-center px-3 py-1 border border-red-300 rounded-md text-sm text-red-700 bg-red-50 hover:bg-red-100 transition-colors">
+                                                            class="remove-row-btn inline-flex items-center px-3 py-1 border border-red-300 rounded-md text-sm text-red-700 bg-red-50 hover:bg-red-100 transition-colors">
                                                         <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
                                                         </svg>
@@ -648,6 +725,7 @@
                     </div>
                     
                     <div class="mt-4 flex justify-between items-center">
+                        @if(!$isReadOnly)
                         <button wire:click="addManagerialRow" 
                                 class="btn-primary px-4 py-2 rounded-lg font-medium">
                             <svg class="w-4 h-4 mr-2 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -655,6 +733,7 @@
                             </svg>
                             Add Managerial Skill
                         </button>
+                        @endif
                         
                         <div class="flex items-center space-x-4">
                             <div class="text-sm text-gray-600">
@@ -695,10 +774,9 @@
                                     <div class="mb-4 pb-4 border-b border-gray-200">
                                         <h3 class="text-lg font-semibold text-gray-900 mb-2">Goal {{ $index + 1 }}: {{ $goal['title'] }}</h3>
                                         
-                                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-gray-600 mb-3">
-                                            <div><strong>Category:</strong> {{ $goal['category'] }}</div>
-                                            <div><strong>Priority:</strong> {{ $goal['priority'] }}</div>
-                                            <div><strong>Target Date:</strong> {{ $goal['target_date'] ? \Carbon\Carbon::parse($goal['target_date'])->format('M d, Y') : 'Not specified' }}</div>
+                                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-600 mb-3">
+                                            <div><strong>Category:</strong> {{ $goal['category'] ?? 'Not specified' }}</div>
+                                            <div><strong>Priority:</strong> {{ $goal['priority'] ?? 'Not specified' }}</div>
                                         </div>
                                         
                                         <div class="mb-3">

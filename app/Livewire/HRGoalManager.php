@@ -62,21 +62,49 @@ class HRGoalManager extends Component
                 return;
             }
             
+            if ($template->isPublished()) {
+                session()->flash('error', "Template '{$template->name}' is already published!");
+                return;
+            }
+            
             // Deactivate other templates first
             GoalTemplate::where('id', '!=', $templateId)->update([
                 'is_active' => false,
                 'is_published' => false
             ]);
             
-            $template->update([
-                'is_active' => true,
-                'is_published' => true,
-            ]);
-
-            session()->flash('message', "OKR template '{$template->name}' published and activated!");
+            $message = "New goal/OKR template for {$template->period} is now available. Please set your goals within 7 days.";
+            
+            if ($template->publish(Auth::user(), $message)) {
+                $template->update(['is_active' => true]); // Also activate it
+                session()->flash('message', "OKR template '{$template->name}' published and activated! All employees have been notified via email.");
+            } else {
+                session()->flash('error', "Failed to publish template '{$template->name}'. Please try again.");
+            }
             
         } catch (\Exception $e) {
             session()->flash('error', 'Error publishing template: ' . $e->getMessage());
+        }
+    }
+
+    public function unpublishTemplate($templateId)
+    {
+        try {
+            $template = GoalTemplate::findOrFail($templateId);
+            
+            if (!$template->isPublished()) {
+                session()->flash('error', "Template '{$template->name}' is not published!");
+                return;
+            }
+            
+            if ($template->unpublish()) {
+                session()->flash('message', "Template '{$template->name}' has been unpublished successfully!");
+            } else {
+                session()->flash('error', "Failed to unpublish template '{$template->name}'. Please try again.");
+            }
+            
+        } catch (\Exception $e) {
+            session()->flash('error', "An error occurred while unpublishing the template: " . $e->getMessage());
         }
     }
 

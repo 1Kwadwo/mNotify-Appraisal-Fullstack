@@ -42,6 +42,7 @@ class HRGoalSubmissions extends Component
 
     public function render()
     {
+        // HR sees all submitted OKRs (OKRs go directly to HR, not through CEO workflow)
         $submittedGoals = $this->goalTemplate->employeeGoals()
             ->with(['user', 'goalItems'])
             ->where('status', 'submitted')

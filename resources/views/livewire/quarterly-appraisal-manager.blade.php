@@ -170,9 +170,27 @@
                     </div>
                     <div class="text-center">
                         <div class="text-2xl font-bold {{ $improvementTrend === true ? 'text-green-600' : ($improvementTrend === false ? 'text-red-600' : 'text-gray-600') }}">
-                            @if($improvementTrend === true) ↗ Improving
-                            @elseif($improvementTrend === false) ↘ Declining  
-                            @else — Stable
+                            @if($improvementTrend === true) 
+                                <span class="flex items-center justify-center gap-2">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 11l5-5m0 0l5 5m-5-5v12"></path>
+                                    </svg>
+                                    Improving
+                                </span>
+                            @elseif($improvementTrend === false)
+                                <span class="flex items-center justify-center gap-2">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 13l-5 5m0 0l-5-5m5 5V6"></path>
+                                    </svg>
+                                    Declining
+                                </span>
+                            @else 
+                                <span class="flex items-center justify-center gap-2">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"></path>
+                                    </svg>
+                                    Stable
+                                </span>
                             @endif
                         </div>
                         <div class="text-sm text-gray-600">Performance Trend</div>

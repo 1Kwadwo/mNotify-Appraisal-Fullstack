@@ -99,17 +99,24 @@ class ManagerReviewForm extends Component
         // Calculate weighted scores for manager review
         $managerScores = $this->calculateManagerWeightedScores();
         
-        // Update appraisal with manager feedback and scores
-        $this->appraisal->update([
+        // Prepare review data
+        $reviewData = [
             'manager_comments' => $this->managerComments,
             'manager_overall_rating' => $this->overallRating,
             'development_recommendations' => $this->developmentRecommendations,
             'recommend_for_promotion' => $this->recommendForPromotion,
             'manager_score' => $managerScores['overall_score'],
-            'status' => 'ceo_review' // Send to CEO for review (new workflow)
-        ]);
+        ];
         
-        session()->flash('message', 'Appraisal approved and sent to CEO for review.');
+        // Use the new workflow service to handle manager review completion with email notifications
+        $result = \App\Services\AppraisalWorkflowService::handleManagerReviewCompletion($this->appraisal, $reviewData);
+        
+        if ($result['success']) {
+            session()->flash('message', $result['message']);
+        } else {
+            session()->flash('error', $result['message']);
+        }
+        
         return redirect()->route('dashboard');
     }
 
@@ -119,12 +126,22 @@ class ManagerReviewForm extends Component
             'managerComments' => 'required|string|min:10'
         ]);
         
-        $this->appraisal->update([
+        // Update appraisal status and send notifications
+        $updateData = [
             'manager_comments' => $this->managerComments,
-            'status' => 'draft'
-        ]);
+            'is_editable_by_employee' => true, // Allow employee to edit again
+            'returned_by_manager_id' => Auth::id(),
+            'returned_at' => now()
+        ];
         
-        session()->flash('message', 'Appraisal sent back to employee for revision.');
+        $success = \App\Services\AppraisalWorkflowService::updateAppraisalStatus($this->appraisal, 'returned', $updateData);
+        
+        if ($success) {
+            session()->flash('message', 'Appraisal sent back to employee for revision.');
+        } else {
+            session()->flash('error', 'Failed to send appraisal back to employee. Please try again.');
+        }
+        
         return redirect()->route('dashboard');
     }
 

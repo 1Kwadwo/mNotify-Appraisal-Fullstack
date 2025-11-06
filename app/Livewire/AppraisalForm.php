@@ -3,14 +3,19 @@
 namespace App\Livewire;
 
 use Livewire\Component;
+use Livewire\WithFileUploads;
 use App\Models\Appraisal;
+use App\Models\User;
 use App\Services\AppraisalSectionConfigService;
 use App\Services\AppraisalValidationService;
 use App\Services\AppraisalDataService;
+use App\Services\AppraisalWorkflowService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 
 class AppraisalForm extends Component
 {
+    use WithFileUploads;
     public $appraisal;
     public $currentSection = 'part-a';
     public $isManager = false;
@@ -22,6 +27,9 @@ class AppraisalForm extends Component
     public $trainingData = [];
     public $managerialData = [];
     public $goalsData = [];
+    
+    // File uploads
+    public $trainingCertificates = [];
 
     // UI state
     public $sectionErrors = [];
@@ -42,6 +50,11 @@ class AppraisalForm extends Component
         // Don't auto-save if form is read-only
         if ($this->isReadOnly) {
             return;
+        }
+        
+        // Handle certificate uploads
+        if (str_starts_with($propertyName, 'trainingCertificates')) {
+            $this->handleCertificateUpload($propertyName);
         }
         
         // Auto-save when any data property is updated
@@ -67,8 +80,21 @@ class AppraisalForm extends Component
         $this->isManager = $this->appraisal->user->isManager() || $this->appraisal->user->isCEO();
         
         // Determine if form should be read-only
+        // Form is read-only if:
+        // 1. The appraisal is not editable by employee (submitted, under review, etc.)
+        // 2. OR if this is the current user's appraisal and it's not in draft/returned status
         $this->isReadOnly = !$this->appraisal->isEditableByEmployee() || 
-                           ($this->appraisal->user_id === Auth::id() && !$this->appraisal->isEditableByEmployee());
+                           ($this->appraisal->user_id === Auth::id() && 
+                            !in_array($this->appraisal->status, ['draft', 'returned']));
+        
+        \Log::info('AppraisalForm Read-Only Check', [
+            'appraisal_id' => $this->appraisal->id,
+            'user_id' => Auth::id(),
+            'appraisal_user_id' => $this->appraisal->user_id,
+            'status' => $this->appraisal->status,
+            'is_editable_by_employee' => $this->appraisal->isEditableByEmployee(),
+            'is_read_only' => $this->isReadOnly
+        ]);
         
         $this->loadData();
     }
@@ -121,11 +147,17 @@ class AppraisalForm extends Component
 
     public function addCompetencyRow()
     {
+        if ($this->isReadOnly) {
+            return;
+        }
         $this->competencyData[] = ['competency_name' => '', 'description' => '', 'self_assessment' => '', 'weightage' => '', 'rating' => ''];
     }
 
     public function removeCompetencyRow($index)
     {
+        if ($this->isReadOnly) {
+            return;
+        }
         if (count($this->competencyData) > 1) {
             unset($this->competencyData[$index]);
             $this->competencyData = array_values($this->competencyData);
@@ -134,19 +166,60 @@ class AppraisalForm extends Component
 
     public function addTrainingRow()
     {
-        $this->trainingData[] = ['skill_area' => '', 'current_level' => '', 'target_level' => '', 'priority' => 'Medium', 'deadline' => ''];
+        if ($this->isReadOnly) {
+            return;
+        }
+        $this->trainingData[] = ['skill_area' => '', 'current_level' => '', 'target_level' => '', 'priority' => 'Medium', 'deadline' => '', 'certificate_path' => ''];
     }
 
     public function removeTrainingRow($index)
     {
+        if ($this->isReadOnly) {
+            return;
+        }
         if (count($this->trainingData) > 1) {
             unset($this->trainingData[$index]);
             $this->trainingData = array_values($this->trainingData);
+            // Also remove the certificate if it exists
+            unset($this->trainingCertificates[$index]);
+        }
+    }
+
+    public function handleCertificateUpload($propertyName)
+    {
+        // Extract index from property name (e.g., "trainingCertificates.0" -> 0)
+        preg_match('/trainingCertificates\.(\d+)/', $propertyName, $matches);
+        if (!isset($matches[1])) {
+            return;
+        }
+        
+        $index = (int) $matches[1];
+        $certificate = $this->trainingCertificates[$index] ?? null;
+        
+        if ($certificate) {
+            try {
+                // Store the file
+                $path = $certificate->store('training-certificates', 'public');
+                
+                // Update the training data with the certificate path
+                $this->trainingData[$index]['certificate_path'] = $path;
+                
+                // Auto-save the changes
+                $this->autoSave();
+                
+                session()->flash('message', 'Certificate uploaded successfully!');
+            } catch (\Exception $e) {
+                session()->flash('error', 'Failed to upload certificate. Please try again.');
+                \Log::error('Certificate upload failed: ' . $e->getMessage());
+            }
         }
     }
 
     public function addManagerialRow()
     {
+        if ($this->isReadOnly) {
+            return;
+        }
         if ($this->isManager) {
             $this->managerialData[] = ['skill' => '', 'description' => '', 'self_assessment' => '', 'weightage' => '', 'rating' => ''];
         }
@@ -154,6 +227,9 @@ class AppraisalForm extends Component
 
     public function removeManagerialRow($index)
     {
+        if ($this->isReadOnly) {
+            return;
+        }
         if ($this->isManager && count($this->managerialData) > 1) {
             unset($this->managerialData[$index]);
             $this->managerialData = array_values($this->managerialData);
@@ -344,20 +420,18 @@ class AppraisalForm extends Component
                 $this->isManager
             );
             
-            $this->appraisal->update([
-                'status' => 'submitted',
-                'submitted_at' => now(),
-                'is_editable_by_employee' => false // Lock the form after submission
-            ]);
+            // Use the new workflow service to handle submission with email notifications
+            $result = AppraisalWorkflowService::handleAppraisalSubmission($this->appraisal);
             
-            // Update read-only status
-            $this->isReadOnly = true;
-            
-            // Send notifications
-            \App\Services\NotificationService::sendAppraisalStatusUpdate($this->appraisal, 'submitted');
-            
-            session()->flash('message', 'Appraisal submitted successfully! Your manager will be notified for review.');
-            return redirect()->route('dashboard');
+            if ($result['success']) {
+                // Update read-only status
+                $this->isReadOnly = true;
+                
+                session()->flash('message', $result['message']);
+                return redirect()->route('dashboard');
+            } else {
+                session()->flash('error', $result['message']);
+            }
             
         } catch (\Exception $e) {
             \Log::error('Appraisal submission failed: ' . $e->getMessage(), [
@@ -600,8 +674,31 @@ class AppraisalForm extends Component
      */
     public function getWorkflowStatusMessage()
     {
+        $user = $this->appraisal->user;
+        $manager = $user->manager;
+        
         if ($this->appraisal->status === 'submitted' && !$this->appraisal->is_editable_by_employee) {
-            return 'This appraisal has been submitted and is under review by your manager.';
+            if ($manager && $manager->role === 'manager') {
+                return "This appraisal has been submitted and is under review by your manager ({$manager->name}).";
+            } else {
+                return 'This appraisal has been submitted and is under review by your manager.';
+            }
+        }
+        
+        if ($this->appraisal->status === 'ceo_review' && !$this->appraisal->is_editable_by_employee) {
+            $ceo = User::where('role', 'ceo')->first();
+            $ceoName = $ceo ? $ceo->name : 'the CEO';
+            return "This appraisal has been submitted and is under review by {$ceoName}.";
+        }
+        
+        if ($this->appraisal->status === 'ceo_final_review' && !$this->appraisal->is_editable_by_employee) {
+            $ceo = User::where('role', 'ceo')->first();
+            $ceoName = $ceo ? $ceo->name : 'the CEO';
+            return "This appraisal has been submitted and is under final review by {$ceoName}.";
+        }
+        
+        if ($this->appraisal->status === 'hr_review' && !$this->appraisal->is_editable_by_employee) {
+            return 'This appraisal has been reviewed by the CEO and is now under final review by HR.';
         }
         
         if ($this->appraisal->status === 'returned' && $this->appraisal->is_editable_by_employee) {
@@ -642,11 +739,52 @@ class AppraisalForm extends Component
         return match($this->appraisal->status) {
             'draft' => 'bg-gray-100 text-gray-800',
             'submitted' => 'bg-blue-100 text-blue-800',
+            'ceo_review' => 'bg-purple-100 text-purple-800',
+            'ceo_final_review' => 'bg-purple-100 text-purple-800',
+            'hr_review' => 'bg-indigo-100 text-indigo-800',
             'under_review' => 'bg-yellow-100 text-yellow-800',
             'returned' => 'bg-orange-100 text-orange-800',
             'completed' => 'bg-green-100 text-green-800',
             default => 'bg-gray-100 text-gray-800'
         };
+    }
+
+    /**
+     * Get the workflow path for the current employee
+     */
+    public function getWorkflowPath()
+    {
+        return AppraisalWorkflowService::getWorkflowPath($this->appraisal->user);
+    }
+
+    /**
+     * Check if employee has no assigned manager (edge case handling)
+     */
+    public function hasNoManager()
+    {
+        return !$this->appraisal->user->manager;
+    }
+
+    /**
+     * Get manager information for display
+     */
+    public function getManagerInfo()
+    {
+        $manager = $this->appraisal->user->manager;
+        
+        if (!$manager) {
+            return [
+                'name' => 'No Manager Assigned',
+                'role' => null,
+                'workflow_path' => 'Direct to CEO'
+            ];
+        }
+
+        return [
+            'name' => $manager->name,
+            'role' => $manager->role,
+            'workflow_path' => $manager->isCEO() ? 'Direct to CEO' : 'Manager → CEO → HR'
+        ];
     }
 
     /**
@@ -656,11 +794,14 @@ class AppraisalForm extends Component
     {
         return match($this->appraisal->status) {
             'draft' => 'Draft',
-            'submitted' => 'Submitted',
+            'submitted' => AppraisalWorkflowService::getStatusDisplayName('submitted'),
+            'ceo_review' => AppraisalWorkflowService::getStatusDisplayName('ceo_review'),
+            'ceo_final_review' => AppraisalWorkflowService::getStatusDisplayName('ceo_final_review'),
+            'hr_review' => AppraisalWorkflowService::getStatusDisplayName('hr_review'),
             'under_review' => 'Under Review',
             'returned' => 'Returned for Revision',
-            'completed' => 'Completed',
-            default => ucfirst($this->appraisal->status)
+            'completed' => AppraisalWorkflowService::getStatusDisplayName('completed'),
+            default => AppraisalWorkflowService::getStatusDisplayName($this->appraisal->status)
         };
     }
 

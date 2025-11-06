@@ -124,7 +124,7 @@ class AlertBanner extends Component
 
         // Check system health and completion rates
         $totalUsers = \App\Models\User::count();
-        $activeAppraisals = Appraisal::whereIn('status', ['draft', 'submitted', 'hr_review'])->count();
+        $activeAppraisals = Appraisal::whereIn('status', ['draft', 'submitted', 'ceo_review', 'ceo_final_review', 'hr_review'])->count();
         $completionRate = $totalUsers > 0 ? (($totalUsers - $activeAppraisals) / $totalUsers) * 100 : 0;
 
         if ($completionRate < 30) {

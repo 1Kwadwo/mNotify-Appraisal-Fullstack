@@ -79,7 +79,7 @@
                                     <h4 class="font-medium text-gray-900">{{ $employeeGoal->user->name }}</h4>
                                     <span class="text-sm text-gray-500">{{ $employeeGoal->user->email }}</span>
                                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                                        Submitted
+                                        Submitted to HR
                                     </span>
                                 </div>
                                 <div class="text-sm text-gray-600 mt-1">

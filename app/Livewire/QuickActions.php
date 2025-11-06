@@ -53,7 +53,7 @@ class QuickActions extends Component
 
         // Get recent activity
         $this->recentActivity = Appraisal::where('user_id', $user->id)
-            ->whereIn('status', ['submitted', 'ceo_review', 'hr_review', 'completed'])
+            ->whereIn('status', ['submitted', 'ceo_review', 'ceo_final_review', 'hr_review', 'completed'])
             ->with('template')
             ->orderBy('updated_at', 'desc')
             ->limit(5)
