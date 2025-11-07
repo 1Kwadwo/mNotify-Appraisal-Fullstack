@@ -58,3 +58,4 @@ start_queue_worker
 
 echo "Email service is now running in the background."
 echo "Emails will be processed automatically when templates are published."
+

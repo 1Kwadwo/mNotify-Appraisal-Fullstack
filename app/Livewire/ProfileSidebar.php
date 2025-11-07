@@ -35,6 +35,11 @@ class ProfileSidebar extends Component
     public function toggleSidebar()
     {
         $this->isOpen = !$this->isOpen;
+        
+        // Refresh user data when opening sidebar
+        if ($this->isOpen) {
+            $this->mount();
+        }
     }
 
     public function toggleEdit()
@@ -69,7 +74,6 @@ class ProfileSidebar extends Component
             
             // Store new profile picture
             $path = $this->profilePicture->store('profile-pictures', 'public');
-            $user->profile_picture = $path;
             $this->currentProfilePicture = $path;
         }
 
@@ -80,13 +84,22 @@ class ProfileSidebar extends Component
             'phone' => $this->phone,
             'date_of_birth' => $this->dateOfBirth,
             'location' => $this->location,
-            'profile_picture' => $user->profile_picture,
+            'profile_picture' => $this->currentProfilePicture ?? $user->profile_picture,
         ]);
 
+        // Refresh the user instance to get updated data
+        $user->refresh();
+        
         $this->isEditing = false;
         $this->profilePicture = null;
         
         session()->flash('profile-message', 'Profile updated successfully!');
+        
+        // Dispatch browser event to refresh the navigation avatar
+        $this->dispatch('profile-updated');
+        
+        // Reload the page to refresh the navigation bar avatar
+        $this->js('window.location.reload()');
     }
 
     public function removeProfilePicture()

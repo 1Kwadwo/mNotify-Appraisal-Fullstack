@@ -103,12 +103,12 @@
         @if($templates->count() > 0)
             <div class="divide-y divide-gray-200">
                 @foreach($templates as $template)
-                    <div class="px-6 py-4">
-                        <div class="flex justify-between items-start">
-                            <div class="flex-1">
-                                <div class="flex items-center space-x-3">
-                                    <h4 class="font-medium text-gray-900">{{ $template->name }}</h4>
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium
+                    <div class="px-4 sm:px-6 py-4">
+                        <div class="flex flex-col lg:flex-row lg:justify-between lg:items-start gap-4">
+                            <div class="flex-1 min-w-0">
+                                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                                    <h4 class="font-medium text-gray-900 break-words">{{ $template->name }}</h4>
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap
                                         @if($template->status === 'active') bg-green-100 text-green-800
                                         @elseif($template->status === 'expired') bg-red-100 text-red-800
                                         @elseif($template->status === 'scheduled') bg-blue-100 text-blue-800
@@ -118,10 +118,11 @@
                                 </div>
                                 <p class="text-sm text-gray-600 mt-1">{{ $template->period }}</p>
                                 @if($template->description)
-                                    <p class="text-sm text-gray-500 mt-1">{{ $template->description }}</p>
+                                    <p class="text-sm text-gray-500 mt-1 break-words">{{ $template->description }}</p>
                                 @endif
-                                <div class="text-xs text-gray-500 mt-2">
-                                    <span>Start: {{ $template->start_date->format('M d, Y H:i') }}</span> • 
+                                <div class="text-xs text-gray-500 mt-2 flex flex-col sm:flex-row sm:gap-2">
+                                    <span>Start: {{ $template->start_date->format('M d, Y H:i') }}</span>
+                                    <span class="hidden sm:inline">•</span>
                                     <span>Deadline: {{ $template->deadline->format('M d, Y H:i') }}</span>
                                 </div>
                                 <div class="text-xs text-gray-500 mt-1">
@@ -130,32 +131,57 @@
                                 </div>
                             </div>
                             
-                            <div class="flex items-center space-x-2">
+                            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                                 @if(!$template->is_published)
-                                    <button wire:click="publishTemplate({{ $template->id }})" 
-                                            wire:loading.attr="disabled"
-                                            wire:loading.class="opacity-50 cursor-not-allowed"
-                                            class="bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded text-sm">
-                                        <span wire:loading.remove wire:target="publishTemplate">Publish & Activate</span>
-                                        <span wire:loading wire:target="publishTemplate">Publishing...</span>
+                                    <button 
+                                        wire:click="publishTemplate({{ $template->id }})" 
+                                        wire:loading.attr="disabled"
+                                        wire:target="publishTemplate({{ $template->id }})"
+                                        class="bg-green-600 hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-3 py-2 rounded text-sm flex items-center justify-center gap-2 whitespace-nowrap transition-all">
+                                        <span wire:loading.remove wire:target="publishTemplate({{ $template->id }})">
+                                            Publish & Activate
+                                        </span>
+                                        <span wire:loading wire:target="publishTemplate({{ $template->id }})" class="flex items-center gap-2">
+                                            <svg class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                            </svg>
+                                            Publishing...
+                                        </span>
                                     </button>
                                 @elseif($template->is_active)
-                                    <button wire:click="deactivateTemplate({{ $template->id }})" 
-                                            class="bg-yellow-600 hover:bg-yellow-700 text-white px-3 py-1 rounded text-sm">
-                                        Deactivate
+                                    <button 
+                                        wire:click="deactivateTemplate({{ $template->id }})" 
+                                        wire:loading.attr="disabled"
+                                        wire:target="deactivateTemplate({{ $template->id }})"
+                                        class="bg-yellow-600 hover:bg-yellow-700 disabled:opacity-50 text-white px-3 py-2 rounded text-sm whitespace-nowrap transition-all">
+                                        <span wire:loading.remove wire:target="deactivateTemplate({{ $template->id }})">
+                                            Deactivate
+                                        </span>
+                                        <span wire:loading wire:target="deactivateTemplate({{ $template->id }})">
+                                            Deactivating...
+                                        </span>
                                     </button>
                                 @endif
                                 
                                 <a href="/goals/{{ $template->id }}/submissions" 
-                                   class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-sm">
+                                   class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded text-sm text-center whitespace-nowrap transition-all">
                                     View Submissions ({{ $template->employeeGoals->where('status', 'submitted')->count() }})
                                 </a>
                                 
                                 @if($template->employeeGoals->count() === 0)
-                                    <button wire:click="deleteTemplate({{ $template->id }})" 
-                                            onclick="return confirm('Are you sure you want to delete this template?')"
-                                            class="bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded text-sm">
-                                        Delete
+                                    <button 
+                                        wire:click="deleteTemplate({{ $template->id }})" 
+                                        wire:loading.attr="disabled"
+                                        wire:target="deleteTemplate({{ $template->id }})"
+                                        onclick="return confirm('Are you sure you want to delete this template?')"
+                                        class="bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white px-3 py-2 rounded text-sm whitespace-nowrap transition-all">
+                                        <span wire:loading.remove wire:target="deleteTemplate({{ $template->id }})">
+                                            Delete
+                                        </span>
+                                        <span wire:loading wire:target="deleteTemplate({{ $template->id }})">
+                                            Deleting...
+                                        </span>
                                     </button>
                                 @endif
                             </div>

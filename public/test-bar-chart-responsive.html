@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bar Chart Responsive Test</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background: #f5f5f5;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .chart-container {
+            position: relative;
+            height: 400px;
+            margin-bottom: 30px;
+        }
+
+        .info {
+            background: #e3f2fd;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+        }
+
+        .breakpoint-info {
+            background: #fff3e0;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+
+        h2 {
+            color: #333;
+            margin-top: 30px;
+        }
+
+        .test-results {
+            background: #f0f0f0;
+            padding: 15px;
+            border-radius: 4px;
+            margin-top: 20px;
+        }
+
+        .pass {
+            color: green;
+            font-weight: bold;
+        }
+
+        .fail {
+            color: red;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>Bar Chart Responsive Configuration Test</h1>
+
+        <div class="info">
+            <strong>Test Purpose:</strong> Verify that bar charts are responsive across different screen sizes with
+            proper bar widths and spacing.
+            <br><br>
+            <strong>Instructions:</strong> Resize your browser window to test different breakpoints:
+            <ul>
+                <li><strong>Mobile:</strong> &lt; 768px width</li>
+                <li><strong>Tablet:</strong> 768px - 1024px width</li>
+                <li><strong>Desktop:</strong> &gt; 1024px width</li>
+            </ul>
+        </div>
+
+        <div class="breakpoint-info" id="breakpoint-info">
+            Current Breakpoint: <span id="current-breakpoint">Loading...</span> |
+            Window Width: <span id="window-width">0</span>px
+        </div>
+
+        <h2>Single Dataset Bar Chart</h2>
+        <div class="chart-container">
+            <canvas id="single-bar-chart"></canvas>
+        </div>
+
+        <h2>Grouped Bar Chart (Comparison Mode)</h2>
+        <div class="chart-container">
+            <canvas id="grouped-bar-chart"></canvas>
+        </div>
+
+        <div class="test-results" id="test-results">
+            <h3>Test Results:</h3>
+            <div id="results-content">Running tests...</div>
+        </div>
+    </div>
+
+    <script>
+        // Responsive chart configuration helper (from app.js)
+        window.ChartResponsiveConfig = {
+            getBreakpoint() {
+                const width = window.innerWidth;
+                if (width < 768) return 'mobile';
+                if (width < 1024) return 'tablet';
+                return 'desktop';
+            },
+
+            getResponsiveOptions(chartType = 'line') {
+                const breakpoint = this.getBreakpoint();
+                const isMobile = breakpoint === 'mobile';
+                const isTablet = breakpoint === 'tablet';
+
+                const baseConfig = {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    aspectRatio: isMobile ? 1 : (isTablet ? 1.5 : 2),
+                    layout: {
+                        padding: {
+                            top: isMobile ? 10 : 20,
+                            right: isMobile ? 10 : 20,
+                            bottom: isMobile ? 10 : 20,
+                            left: isMobile ? 10 : 20
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: isMobile ? 'bottom' : 'top',
+                            labels: {
+                                boxWidth: isMobile ? 12 : 15,
+                                padding: isMobile ? 8 : 10,
+                                font: {
+                                    size: isMobile ? 10 : (isTablet ? 11 : 12)
+                                }
+                            }
+                        },
+                        tooltip: {
+                            enabled: true,
+                            mode: 'index',
+                            intersect: false,
+                            titleFont: {
+                                size: isMobile ? 11 : 12
+                            },
+                            bodyFont: {
+                                size: isMobile ? 10 : 11
+                            },
+                            padding: isMobile ? 8 : 10
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: {
+                                font: {
+                                    size: isMobile ? 9 : (isTablet ? 10 : 11)
+                                },
+                                maxRotation: isMobile ? 45 : 0,
+                                minRotation: isMobile ? 45 : 0,
+                                autoSkip: true,
+                                maxTicksLimit: isMobile ? 4 : (isTablet ? 6 : 8)
+                            },
+                            grid: {
+                                display: chartType === 'bar' ? false : true
+                            }
+                        },
+                        y: {
+                            ticks: {
+                                font: {
+                                    size: isMobile ? 9 : (isTablet ? 10 : 11)
+                                }
+                            },
+                            grid: {
+                                color: 'rgba(0, 0, 0, 0.1)'
+                            }
+                        }
+                    }
+                };
+
+                // Add bar chart specific responsive options
+                if (chartType === 'bar') {
+                    baseConfig.scales.x.barPercentage = isMobile ? 0.7 : 0.8;
+                    baseConfig.scales.x.categoryPercentage = isMobile ? 0.8 : 0.9;
+                }
+
+                return baseConfig;
+            },
+
+            applyResponsiveConfig(config) {
+                const chartType = config.type || 'line';
+                const responsiveOptions = this.getResponsiveOptions(chartType);
+                const breakpoint = this.getBreakpoint();
+                const isMobile = breakpoint === 'mobile';
+
+                // Check if this is a grouped bar chart (multiple datasets)
+                const isGroupedBar = chartType === 'bar' && config.data?.datasets?.length > 1;
+
+                // Build scales configuration
+                const scales = {
+                    ...responsiveOptions.scales,
+                    ...config.options?.scales,
+                    x: {
+                        ...responsiveOptions.scales.x,
+                        ...config.options?.scales?.x,
+                        ticks: {
+                            ...responsiveOptions.scales.x.ticks,
+                            ...config.options?.scales?.x?.ticks
+                        }
+                    },
+                    y: {
+                        ...responsiveOptions.scales.y,
+                        ...config.options?.scales?.y,
+                        ticks: {
+                            ...responsiveOptions.scales.y.ticks,
+                            ...config.options?.scales?.y?.ticks
+                        }
+                    }
+                };
+
+                // Apply bar chart specific responsive settings
+                if (chartType === 'bar') {
+                    // Set responsive bar widths and spacing
+                    scales.x.barPercentage = isMobile ? 0.7 : 0.8;
+                    scales.x.categoryPercentage = isMobile ? 0.8 : 0.9;
+
+                    // For grouped bars, adjust spacing to prevent overlapping
+                    if (isGroupedBar) {
+                        scales.x.barPercentage = isMobile ? 0.6 : 0.7;
+                        scales.x.categoryPercentage = isMobile ? 0.7 : 0.85;
+                    }
+                }
+
+                // Handle secondary y-axis if present (for comparison charts)
+                if (config.options?.scales?.y1) {
+                    scales.y1 = {
+                        ...config.options.scales.y1,
+                        ticks: {
+                            ...config.options.scales.y1.ticks,
+                            font: {
+                                size: isMobile ? 9 : 11
+                            }
+                        }
+                    };
+                }
+
+                // Deep merge the configurations
+                return {
+                    ...config,
+                    options: {
+                        ...responsiveOptions,
+                        ...config.options,
+                        plugins: {
+                            ...responsiveOptions.plugins,
+                            ...config.options?.plugins,
+                            legend: {
+                                ...responsiveOptions.plugins.legend,
+                                ...config.options?.plugins?.legend
+                            },
+                            tooltip: {
+                                ...responsiveOptions.plugins.tooltip,
+                                ...config.options?.plugins?.tooltip
+                            }
+                        },
+                        scales
+                    }
+                };
+            }
+        };
+
+        // Chart Manager
+        window.ChartManager = {
+            charts: {},
+
+            createChart(canvasId, config) {
+                if (this.charts[canvasId]) {
+                    this.charts[canvasId].destroy();
+                }
+
+                const canvas = document.getElementById(canvasId);
+                if (!canvas) {
+                    console.error(`Canvas element with id '${canvasId}' not found`);
+                    return null;
+                }
+
+                try {
+                    const responsiveConfig = window.ChartResponsiveConfig.applyResponsiveConfig(config);
+                    this.charts[canvasId] = new Chart(canvas, responsiveConfig);
+                    return this.charts[canvasId];
+                } catch (error) {
+                    console.error('Error creating chart:', error);
+                    return null;
+                }
+            },
+
+            resizeAllCharts() {
+                Object.keys(this.charts).forEach(canvasId => {
+                    const chart = this.charts[canvasId];
+                    if (chart) {
+                        try {
+                            const originalConfig = {
+                                type: chart.config.type,
+                                data: chart.data,
+                                options: chart.options
+                            };
+                            this.createChart(canvasId, originalConfig);
+                        } catch (error) {
+                            console.error(`Error resizing chart ${canvasId}:`, error);
+                        }
+                    }
+                });
+            }
+        };
+
+        // Sample data
+        const quarters = ['Q1 2024', 'Q2 2024', 'Q3 2024', 'Q4 2024'];
+        const appraisalScores = [4.0, 4.2, 4.5, 4.3];
+        const okrRates = [75, 82, 88, 85];
+
+        // Single dataset bar chart config
+        const singleBarConfig = {
+            type: 'bar',
+            data: {
+                labels: quarters,
+                datasets: [{
+                    label: 'Appraisal Score - John Doe',
+                    data: appraisalScores,
+                    backgroundColor: 'rgba(102, 126, 234, 0.6)',
+                    borderColor: 'rgba(102, 126, 234, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                plugins: {
+                    title: {
+                        display: true,
+                        text: 'Single Dataset Bar Chart',
+                        font: { size: 16, weight: 'bold' }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 5,
+                        title: {
+                            display: true,
+                            text: 'Score (1-5)'
+                        }
+                    }
+                }
+            }
+        };
+
+        // Grouped bar chart config
+        const groupedBarConfig = {
+            type: 'bar',
+            data: {
+                labels: quarters,
+                datasets: [
+                    {
+                        label: 'Appraisal Score',
+                        data: appraisalScores,
+                        backgroundColor: 'rgba(102, 126, 234, 0.6)',
+                        borderColor: 'rgba(102, 126, 234, 1)',
+                        borderWidth: 1
+                    },
+                    {
+                        label: 'OKR Achievement (%)',
+                        data: okrRates.map(v => v / 20), // Scale to 0-5 for comparison
+                        backgroundColor: 'rgba(240, 147, 251, 0.6)',
+                        borderColor: 'rgba(240, 147, 251, 1)',
+                        borderWidth: 1
+                    }
+                ]
+            },
+            options: {
+                plugins: {
+                    title: {
+                        display: true,
+                        text: 'Grouped Bar Chart (Comparison Mode)',
+                        font: { size: 16, weight: 'bold' }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 5,
+                        title: {
+                            display: true,
+                            text: 'Score'
+                        }
+                    }
+                }
+            }
+        };
+
+        // Initialize charts
+        window.ChartManager.createChart('single-bar-chart', singleBarConfig);
+        window.ChartManager.createChart('grouped-bar-chart', groupedBarConfig);
+
+        // Update breakpoint info
+        function updateBreakpointInfo() {
+            const breakpoint = window.ChartResponsiveConfig.getBreakpoint();
+            const width = window.innerWidth;
+            document.getElementById('current-breakpoint').textContent = breakpoint.toUpperCase();
+            document.getElementById('window-width').textContent = width;
+        }
+
+        // Run tests
+        function runTests() {
+            const results = [];
+            const breakpoint = window.ChartResponsiveConfig.getBreakpoint();
+            const isMobile = breakpoint === 'mobile';
+
+            // Test 1: Check bar percentage for single chart
+            const singleChart = window.ChartManager.charts['single-bar-chart'];
+            if (singleChart) {
+                const expectedBarPercentage = isMobile ? 0.7 : 0.8;
+                const actualBarPercentage = singleChart.options.scales.x.barPercentage;
+                const test1Pass = actualBarPercentage === expectedBarPercentage;
+                results.push(`✓ Single Bar Chart - Bar Percentage: ${actualBarPercentage} (Expected: ${expectedBarPercentage}) - <span class="${test1Pass ? 'pass' : 'fail'}">${test1Pass ? 'PASS' : 'FAIL'}</span>`);
+            }
+
+            // Test 2: Check category percentage for single chart
+            if (singleChart) {
+                const expectedCategoryPercentage = isMobile ? 0.8 : 0.9;
+                const actualCategoryPercentage = singleChart.options.scales.x.categoryPercentage;
+                const test2Pass = actualCategoryPercentage === expectedCategoryPercentage;
+                results.push(`✓ Single Bar Chart - Category Percentage: ${actualCategoryPercentage} (Expected: ${expectedCategoryPercentage}) - <span class="${test2Pass ? 'pass' : 'fail'}">${test2Pass ? 'PASS' : 'FAIL'}</span>`);
+            }
+
+            // Test 3: Check bar percentage for grouped chart
+            const groupedChart = window.ChartManager.charts['grouped-bar-chart'];
+            if (groupedChart) {
+                const expectedBarPercentage = isMobile ? 0.6 : 0.7;
+                const actualBarPercentage = groupedChart.options.scales.x.barPercentage;
+                const test3Pass = actualBarPercentage === expectedBarPercentage;
+                results.push(`✓ Grouped Bar Chart - Bar Percentage: ${actualBarPercentage} (Expected: ${expectedBarPercentage}) - <span class="${test3Pass ? 'pass' : 'fail'}">${test3Pass ? 'PASS' : 'FAIL'}</span>`);
+            }
+
+            // Test 4: Check category percentage for grouped chart
+            if (groupedChart) {
+                const expectedCategoryPercentage = isMobile ? 0.7 : 0.85;
+                const actualCategoryPercentage = groupedChart.options.scales.x.categoryPercentage;
+                const test4Pass = actualCategoryPercentage === expectedCategoryPercentage;
+                results.push(`✓ Grouped Bar Chart - Category Percentage: ${actualCategoryPercentage} (Expected: ${expectedCategoryPercentage}) - <span class="${test4Pass ? 'pass' : 'fail'}">${test4Pass ? 'PASS' : 'FAIL'}</span>`);
+            }
+
+            // Test 5: Check label rotation on mobile
+            if (singleChart) {
+                const expectedRotation = isMobile ? 45 : 0;
+                const actualRotation = singleChart.options.scales.x.ticks.maxRotation;
+                const test5Pass = actualRotation === expectedRotation;
+                results.push(`✓ Label Rotation: ${actualRotation}° (Expected: ${expectedRotation}°) - <span class="${test5Pass ? 'pass' : 'fail'}">${test5Pass ? 'PASS' : 'FAIL'}</span>`);
+            }
+
+            document.getElementById('results-content').innerHTML = results.join('<br>');
+        }
+
+        // Initial update
+        updateBreakpointInfo();
+        runTests();
+
+        // Handle window resize
+        let resizeTimeout;
+        window.addEventListener('resize', function () {
+            clearTimeout(resizeTimeout);
+            resizeTimeout = setTimeout(function () {
+                updateBreakpointInfo();
+                window.ChartManager.resizeAllCharts();
+                runTests();
+            }, 300);
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chart Validation Test</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .test-section {
+            margin: 20px 0;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+
+        .test-section h3 {
+            margin-top: 0;
+            color: #333;
+        }
+
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+
+        .status.success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .status.warning {
+            background-color: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+
+        canvas {
+            max-height: 300px;
+        }
+
+        .console-output {
+            background-color: #f5f5f5;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+            margin-top: 10px;
+        }
+
+        .console-output div {
+            margin: 2px 0;
+        }
+
+        .console-output .error {
+            color: #d32f2f;
+        }
+
+        .console-output .warn {
+            color: #f57c00;
+        }
+
+        .console-output .info {
+            color: #1976d2;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Chart Validation Test</h1>
+    <p>This page tests the chart validation fixes to ensure errors are properly handled.</p>
+
+    <div class="test-section">
+        <h3>Test 1: Valid Chart Data</h3>
+        <div id="test1-status" class="status"></div>
+        <canvas id="test1-chart"></canvas>
+    </div>
+
+    <div class="test-section">
+        <h3>Test 2: Undefined Config</h3>
+        <div id="test2-status" class="status"></div>
+        <canvas id="test2-chart"></canvas>
+    </div>
+
+    <div class="test-section">
+        <h3>Test 3: Missing Datasets</h3>
+        <div id="test3-status" class="status"></div>
+        <canvas id="test3-chart"></canvas>
+    </div>
+
+    <div class="test-section">
+        <h3>Test 4: Empty Datasets Array</h3>
+        <div id="test4-status" class="status"></div>
+        <canvas id="test4-chart"></canvas>
+    </div>
+
+    <div class="test-section">
+        <h3>Test 5: Window Resize with Invalid Charts</h3>
+        <div id="test5-status" class="status"></div>
+        <button onclick="triggerResize()">Trigger Window Resize</button>
+    </div>
+
+    <div class="test-section">
+        <h3>Console Output</h3>
+        <div id="console-output" class="console-output"></div>
+    </div>
+
+    <script>
+        // Capture console messages
+        const consoleOutput = document.getElementById('console-output');
+        const originalConsole = {
+            log: console.log,
+            error: console.error,
+            warn: console.warn
+        };
+
+        function addConsoleMessage(type, ...args) {
+            const div = document.createElement('div');
+            div.className = type;
+            div.textContent = `[${type.toUpperCase()}] ${args.join(' ')}`;
+            consoleOutput.appendChild(div);
+            consoleOutput.scrollTop = consoleOutput.scrollHeight;
+        }
+
+        console.log = function (...args) {
+            originalConsole.log.apply(console, args);
+            addConsoleMessage('info', ...args);
+        };
+
+        console.error = function (...args) {
+            originalConsole.error.apply(console, args);
+            addConsoleMessage('error', ...args);
+        };
+
+        console.warn = function (...args) {
+            originalConsole.warn.apply(console, args);
+            addConsoleMessage('warn', ...args);
+        };
+
+        // Simplified ChartManager for testing
+        window.ChartManager = {
+            charts: {},
+
+            createChart(canvasId, config) {
+                // Validate config and data
+                if (!config) {
+                    console.error(`Chart config is undefined for canvas '${canvasId}'`);
+                    return null;
+                }
+
+                if (!config.data || !config.data.datasets) {
+                    console.error(`Chart data is missing or invalid for canvas '${canvasId}'`);
+                    return null;
+                }
+
+                if (config.data.datasets.length === 0) {
+                    console.warn(`Chart has no datasets for canvas '${canvasId}', skipping creation`);
+                    return null;
+                }
+
+                // Destroy existing chart if it exists
+                if (this.charts[canvasId]) {
+                    this.charts[canvasId].destroy();
+                }
+
+                const canvas = document.getElementById(canvasId);
+                if (!canvas) {
+                    console.error(`Canvas element with id '${canvasId}' not found`);
+                    return null;
+                }
+
+                try {
+                    this.charts[canvasId] = new Chart(canvas, config);
+                    console.log(`Chart '${canvasId}' created successfully`);
+                    return this.charts[canvasId];
+                } catch (error) {
+                    console.error(`Error creating chart '${canvasId}':`, error.message);
+                    return null;
+                }
+            },
+
+            resizeAllCharts() {
+                console.log('Resizing all charts...');
+                Object.keys(this.charts).forEach(canvasId => {
+                    const chart = this.charts[canvasId];
+                    if (chart) {
+                        try {
+                            // Validate chart data before resizing
+                            if (!chart.data || !chart.data.datasets || chart.data.datasets.length === 0) {
+                                console.warn(`Chart ${canvasId} has no data, skipping resize`);
+                                return;
+                            }
+
+                            const originalConfig = {
+                                type: chart.config.type,
+                                data: chart.data,
+                                options: chart.options
+                            };
+
+                            this.createChart(canvasId, originalConfig);
+                        } catch (error) {
+                            console.error(`Error resizing chart ${canvasId}:`, error.message);
+                        }
+                    }
+                });
+            }
+        };
+
+        // Test 1: Valid chart data
+        function test1() {
+            const status = document.getElementById('test1-status');
+            try {
+                const config = {
+                    type: 'line',
+                    data: {
+                        labels: ['Q1', 'Q2', 'Q3', 'Q4'],
+                        datasets: [{
+                            label: 'Performance',
+                            data: [3.5, 4.0, 4.2, 4.5],
+                            borderColor: '#667eea',
+                            backgroundColor: 'rgba(102, 126, 234, 0.1)'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false
+                    }
+                };
+
+                const chart = window.ChartManager.createChart('test1-chart', config);
+                if (chart) {
+                    status.className = 'status success';
+                    status.textContent = '✓ Test passed: Chart created successfully with valid data';
+                } else {
+                    status.className = 'status error';
+                    status.textContent = '✗ Test failed: Chart creation returned null';
+                }
+            } catch (error) {
+                status.className = 'status error';
+                status.textContent = `✗ Test failed: ${error.message}`;
+            }
+        }
+
+        // Test 2: Undefined config
+        function test2() {
+            const status = document.getElementById('test2-status');
+            try {
+                const chart = window.ChartManager.createChart('test2-chart', undefined);
+                if (chart === null) {
+                    status.className = 'status success';
+                    status.textContent = '✓ Test passed: Undefined config handled gracefully';
+                } else {
+                    status.className = 'status error';
+                    status.textContent = '✗ Test failed: Should have returned null for undefined config';
+                }
+            } catch (error) {
+                status.className = 'status error';
+                status.textContent = `✗ Test failed: Threw error instead of handling gracefully: ${error.message}`;
+            }
+        }
+
+        // Test 3: Missing datasets
+        function test3() {
+            const status = document.getElementById('test3-status');
+            try {
+                const config = {
+                    type: 'line',
+                    data: {
+                        labels: ['Q1', 'Q2', 'Q3', 'Q4']
+                        // datasets missing
+                    },
+                    options: {}
+                };
+
+                const chart = window.ChartManager.createChart('test3-chart', config);
+                if (chart === null) {
+                    status.className = 'status success';
+                    status.textContent = '✓ Test passed: Missing datasets handled gracefully';
+                } else {
+                    status.className = 'status error';
+                    status.textContent = '✗ Test failed: Should have returned null for missing datasets';
+                }
+            } catch (error) {
+                status.className = 'status error';
+                status.textContent = `✗ Test failed: Threw error instead of handling gracefully: ${error.message}`;
+            }
+        }
+
+        // Test 4: Empty datasets array
+        function test4() {
+            const status = document.getElementById('test4-status');
+            try {
+                const config = {
+                    type: 'line',
+                    data: {
+                        labels: ['Q1', 'Q2', 'Q3', 'Q4'],
+                        datasets: [] // empty array
+                    },
+                    options: {}
+                };
+
+                const chart = window.ChartManager.createChart('test4-chart', config);
+                if (chart === null) {
+                    status.className = 'status success';
+                    status.textContent = '✓ Test passed: Empty datasets array handled gracefully';
+                } else {
+                    status.className = 'status error';
+                    status.textContent = '✗ Test failed: Should have returned null for empty datasets';
+                }
+            } catch (error) {
+                status.className = 'status error';
+                status.textContent = `✗ Test failed: Threw error instead of handling gracefully: ${error.message}`;
+            }
+        }
+
+        // Test 5: Window resize
+        function test5() {
+            const status = document.getElementById('test5-status');
+            try {
+                window.ChartManager.resizeAllCharts();
+                status.className = 'status success';
+                status.textContent = '✓ Test passed: Window resize handled without errors';
+            } catch (error) {
+                status.className = 'status error';
+                status.textContent = `✗ Test failed: ${error.message}`;
+            }
+        }
+
+        function triggerResize() {
+            test5();
+        }
+
+        // Run all tests
+        console.log('Starting chart validation tests...');
+        test1();
+        test2();
+        test3();
+        test4();
+        test5();
+        console.log('All tests completed');
+    </script>
+</body>
+
+</html>

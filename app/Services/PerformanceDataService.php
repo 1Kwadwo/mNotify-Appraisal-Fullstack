@@ -21,6 +21,10 @@ class PerformanceDataService
             $quarters = self::getLastFourQuarters();
         }
 
+        // Get employee information for context
+        $employee = User::find($employeeId);
+        $employeeName = $employee ? $employee->name : 'Unknown Employee';
+
         $appraisalData = self::getAppraisalTrendData($employeeId, $quarters);
         $okrData = self::getOKRTrendData($employeeId, $quarters);
         $developmentData = self::getDevelopmentNeedsProgression($employeeId, $quarters);
@@ -34,6 +38,8 @@ class PerformanceDataService
 
             $performanceData[] = [
                 'quarter' => $quarter,
+                'employee_id' => $employeeId,
+                'employee_name' => $employeeName,
                 'appraisal_score' => $appraisal['overall_score'] ?? null,
                 'okr_achievement_rate' => $okr['achievement_rate'] ?? null,
                 'kpi_average' => $appraisal['kpi_average'] ?? null,
@@ -883,26 +889,53 @@ class PerformanceDataService
         // Calculate overall trends
         $appraisalScores = array_filter(array_column($performanceData, 'appraisal_score'));
         $okrRates = array_filter(array_column($performanceData, 'okr_achievement_rate'));
+        $quarters = array_column($performanceData, 'quarter');
 
         if (count($appraisalScores) >= 2) {
             $appraisalTrend = self::calculateTrend($appraisalScores);
+            $firstScore = reset($appraisalScores);
+            $lastScore = end($appraisalScores);
+            $firstQuarter = reset($quarters);
+            $lastQuarter = end($quarters);
+            $quartersCount = count($appraisalScores);
+            
             $indicators['appraisal_trend'] = [
                 'direction' => $appraisalTrend['direction'],
                 'strength' => $appraisalTrend['strength'],
                 'change' => $appraisalTrend['change'],
                 'icon' => self::getTrendIcon($appraisalTrend['direction']),
                 'color' => self::getTrendColor($appraisalTrend['direction']),
+                'first_value' => $firstScore,
+                'last_value' => $lastScore,
+                'first_quarter' => $firstQuarter,
+                'last_quarter' => $lastQuarter,
+                'quarters_count' => $quartersCount,
+                'formatted_change' => self::formatChange($appraisalTrend['change'], 'points'),
+                'context_text' => self::generateContextText($firstScore, $lastScore, $firstQuarter, $lastQuarter, $quartersCount, 'points'),
             ];
         }
 
         if (count($okrRates) >= 2) {
             $okrTrend = self::calculateTrend($okrRates);
+            $firstRate = reset($okrRates);
+            $lastRate = end($okrRates);
+            $firstQuarter = reset($quarters);
+            $lastQuarter = end($quarters);
+            $quartersCount = count($okrRates);
+            
             $indicators['okr_trend'] = [
                 'direction' => $okrTrend['direction'],
                 'strength' => $okrTrend['strength'],
                 'change' => $okrTrend['change'],
                 'icon' => self::getTrendIcon($okrTrend['direction']),
                 'color' => self::getTrendColor($okrTrend['direction']),
+                'first_value' => $firstRate,
+                'last_value' => $lastRate,
+                'first_quarter' => $firstQuarter,
+                'last_quarter' => $lastQuarter,
+                'quarters_count' => $quartersCount,
+                'formatted_change' => self::formatChange($okrTrend['change'], 'percentage'),
+                'context_text' => self::generateContextText($firstRate, $lastRate, $firstQuarter, $lastQuarter, $quartersCount, 'percentage'),
             ];
         }
 
@@ -943,5 +976,32 @@ class PerformanceDataService
             'stable' => 'blue',
             default => 'gray',
         };
+    }
+
+    /**
+     * Format change value with appropriate unit
+     */
+    private static function formatChange(float $change, string $unit): string
+    {
+        $sign = $change > 0 ? '+' : '';
+        
+        if ($unit === 'percentage') {
+            return $sign . number_format($change, 1) . '%';
+        } else {
+            return $sign . number_format($change, 1) . ' points';
+        }
+    }
+
+    /**
+     * Generate contextual explanation text for trend
+     */
+    private static function generateContextText(float $firstValue, float $lastValue, string $firstQuarter, string $lastQuarter, int $quartersCount, string $unit): string
+    {
+        $formattedFirst = $unit === 'percentage' ? number_format($firstValue, 1) . '%' : number_format($firstValue, 1);
+        $formattedLast = $unit === 'percentage' ? number_format($lastValue, 1) . '%' : number_format($lastValue, 1);
+        
+        $quarterText = $quartersCount === 2 ? '2 quarters' : "{$quartersCount} quarters";
+        
+        return "From {$formattedFirst} to {$formattedLast} over {$quarterText}";
     }
 }

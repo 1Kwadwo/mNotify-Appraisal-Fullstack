@@ -156,16 +156,24 @@ class ChartDataProvider
      */
     public static function formatDevelopmentProgressionChart(array $developmentData): array
     {
+        if (empty($developmentData) || !isset($developmentData['quarterly_data'])) {
+            throw new \InvalidArgumentException('Development data must contain quarterly_data');
+        }
+
         $quarters = array_keys($developmentData['quarterly_data']);
+        if (empty($quarters)) {
+            throw new \InvalidArgumentException('No quarterly data found in development data');
+        }
+
         $totalNeeds = [];
         $highPriority = [];
         $completedTraining = [];
 
         foreach ($quarters as $quarter) {
-            $data = $developmentData['quarterly_data'][$quarter];
-            $totalNeeds[] = $data['total_needs'];
-            $highPriority[] = $data['high_priority'];
-            $completedTraining[] = $data['with_certificates'];
+            $data = $developmentData['quarterly_data'][$quarter] ?? [];
+            $totalNeeds[] = $data['total_needs'] ?? 0;
+            $highPriority[] = $data['high_priority'] ?? 0;
+            $completedTraining[] = $data['with_certificates'] ?? 0;
         }
 
         return [
@@ -372,12 +380,16 @@ class ChartDataProvider
      */
     public static function formatTrainingCompletionChart(array $developmentData): array
     {
+        if (empty($developmentData) || !isset($developmentData['quarterly_data'])) {
+            throw new \InvalidArgumentException('Development data must contain quarterly_data');
+        }
+
         $totalNeeds = 0;
         $completedTraining = 0;
 
         foreach ($developmentData['quarterly_data'] as $data) {
-            $totalNeeds += $data['total_needs'];
-            $completedTraining += $data['with_certificates'];
+            $totalNeeds += $data['total_needs'] ?? 0;
+            $completedTraining += $data['with_certificates'] ?? 0;
         }
 
         $pendingTraining = $totalNeeds - $completedTraining;
@@ -893,10 +905,27 @@ class ChartDataProvider
     /**
      * Format performance trend data for the EmployeeAnalytics component
      */
-    public static function formatPerformanceTrendData(array $performanceData, string $chartType = 'line', bool $showComparison = true): array
+    public static function formatPerformanceTrendData(array $performanceData, string $chartType = 'line', bool $showComparison = true, ?string $employeeName = null): array
     {
         if (empty($performanceData)) {
-            return [];
+            throw new \InvalidArgumentException('Performance data cannot be empty');
+        }
+
+        // Validate chart type
+        if (!in_array($chartType, ['line', 'bar'])) {
+            throw new \InvalidArgumentException('Invalid chart type. Supported types: line, bar');
+        }
+
+        // Validate data structure
+        foreach ($performanceData as $index => $data) {
+            if (!isset($data['quarter'])) {
+                throw new \InvalidArgumentException("Missing 'quarter' field in performance data at index {$index}");
+            }
+        }
+
+        // Extract employee name from data if not provided
+        if ($employeeName === null && isset($performanceData[0]['employee_name'])) {
+            $employeeName = $performanceData[0]['employee_name'];
         }
 
         $quarters = array_column($performanceData, 'quarter');
@@ -904,6 +933,11 @@ class ChartDataProvider
         $okrRates = array_column($performanceData, 'okr_achievement_rate');
         $kpiAverages = array_column($performanceData, 'kpi_average');
         $competencyAverages = array_column($performanceData, 'competency_average');
+
+        // Ensure we have at least some data points
+        if (empty($quarters)) {
+            throw new \InvalidArgumentException('No quarters found in performance data');
+        }
 
         // Clean null values and convert to numbers
         $appraisalScores = array_map(function($score) {
@@ -916,9 +950,13 @@ class ChartDataProvider
 
         $datasets = [];
 
+        // Build dataset labels with employee name
+        $appraisalLabel = $employeeName ? "Appraisal Score - {$employeeName}" : 'Appraisal Score';
+        $okrLabel = $employeeName ? "OKR Achievement - {$employeeName}" : 'OKR Achievement (%)';
+
         // Always include appraisal scores
         $datasets[] = [
-            'label' => 'Appraisal Score',
+            'label' => $appraisalLabel,
             'data' => $appraisalScores,
             'borderColor' => '#667eea',
             'backgroundColor' => $chartType === 'bar' ? 'rgba(102, 126, 234, 0.6)' : 'rgba(102, 126, 234, 0.1)',
@@ -936,7 +974,7 @@ class ChartDataProvider
         // Include OKR data if comparison is enabled
         if ($showComparison) {
             $datasets[] = [
-                'label' => 'OKR Achievement (%)',
+                'label' => $okrLabel,
                 'data' => $okrRates,
                 'borderColor' => '#f093fb',
                 'backgroundColor' => $chartType === 'bar' ? 'rgba(240, 147, 251, 0.6)' : 'rgba(240, 147, 251, 0.1)',
@@ -952,6 +990,11 @@ class ChartDataProvider
                 'spanGaps' => true, // Connect points even with null values
             ];
         }
+
+        // Build chart title with employee name
+        $chartTitle = $employeeName 
+            ? "Performance Trends Over Time - {$employeeName}"
+            : 'Performance Trends Over Time';
 
         return [
             'type' => $chartType,
@@ -969,7 +1012,7 @@ class ChartDataProvider
                 'plugins' => [
                     'title' => [
                         'display' => true,
-                        'text' => 'Performance Trends Over Time',
+                        'text' => $chartTitle,
                         'font' => ['size' => 16, 'weight' => 'bold'],
                         'color' => '#374151',
                     ],
@@ -991,16 +1034,21 @@ class ChartDataProvider
                         'cornerRadius' => 6,
                         'displayColors' => true,
                         'callbacks' => [
+                            'title' => 'function(context) {
+                                const quarter = context[0].label;
+                                const employeeName = "' . addslashes($employeeName ?? '') . '";
+                                return employeeName ? employeeName + " - " + quarter : quarter;
+                            }',
                             'label' => 'function(context) {
                                 let label = context.dataset.label || "";
                                 if (label) {
                                     label += ": ";
                                 }
                                 if (context.parsed.y !== null) {
-                                    if (context.dataset.label.includes("%")) {
-                                        label += context.parsed.y + "%";
+                                    if (context.dataset.label.includes("%") || context.dataset.label.includes("OKR")) {
+                                        label += context.parsed.y.toFixed(1) + "%";
                                     } else {
-                                        label += context.parsed.y + "/5.0";
+                                        label += context.parsed.y.toFixed(2) + "/5.0";
                                     }
                                 }
                                 return label;

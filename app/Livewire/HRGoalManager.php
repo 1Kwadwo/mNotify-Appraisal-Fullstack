@@ -77,13 +77,31 @@ class HRGoalManager extends Component
             
             if ($template->publish(Auth::user(), $message)) {
                 $template->update(['is_active' => true]); // Also activate it
-                session()->flash('message', "OKR template '{$template->name}' published and activated! All employees have been notified via email.");
+                session()->flash('message', "OKR template '{$template->name}' published and activated! Notifications are being sent to all employees.");
+                
+                \Illuminate\Support\Facades\Log::info('OKR template published successfully', [
+                    'template_id' => $template->id,
+                    'template_name' => $template->name,
+                    'published_by' => Auth::id()
+                ]);
             } else {
-                session()->flash('error', "Failed to publish template '{$template->name}'. Please try again.");
+                session()->flash('error', "Failed to publish template '{$template->name}'. Please check the logs for details.");
+                
+                \Illuminate\Support\Facades\Log::error('Failed to publish OKR template', [
+                    'template_id' => $template->id,
+                    'template_name' => $template->name,
+                    'published_by' => Auth::id()
+                ]);
             }
             
         } catch (\Exception $e) {
             session()->flash('error', 'Error publishing template: ' . $e->getMessage());
+            
+            \Illuminate\Support\Facades\Log::error('Exception while publishing OKR template', [
+                'template_id' => $templateId,
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
         }
     }
 

@@ -829,7 +829,7 @@ class NotificationService
     }
 
     /**
-     * Send template published notifications to all employees with rate limiting
+     * Send template published notifications to all employees (queued, no delays)
      */
     public static function sendTemplatePublishedNotifications($template, string $templateType = 'appraisal'): int
     {
@@ -842,57 +842,32 @@ class NotificationService
                 ->orWhere('role', 'ceo') // CEO should be notified when templates are published
                 ->get();
             
-            // Rate limiting configuration from config file
-            $batchSize = config('email_rate_limiting.batch_size', 5);
-            $delayBetweenBatches = config('email_rate_limiting.delay_between_batches', 10);
-            $delayBetweenEmails = config('email_rate_limiting.delay_between_emails', 2);
-            
-            $batches = $employees->chunk($batchSize);
-            $batchNumber = 1;
-            
-            foreach ($batches as $batch) {
-                Log::info("Processing email batch {$batchNumber}", [
-                    'template_id' => $template->id,
-                    'batch_size' => $batch->count(),
-                    'template_type' => $templateType
-                ]);
-                
-                foreach ($batch as $employee) {
-                    if (static::sendTemplatePublishedNotification($employee, $template, $templateType)) {
-                        $emailsSent++;
-                    }
-                    
-                    // Add delay between individual emails to prevent rate limiting
-                    if ($batch->count() > 1) {
-                        sleep($delayBetweenEmails);
-                    }
-                }
-                
-                // Add delay between batches (except for the last batch)
-                if ($batchNumber < $batches->count()) {
-                    Log::info("Waiting {$delayBetweenBatches} seconds before next batch", [
-                        'template_id' => $template->id,
-                        'next_batch' => $batchNumber + 1
-                    ]);
-                    sleep($delayBetweenBatches);
-                }
-                
-                $batchNumber++;
-            }
-            
-            Log::info("Template published notifications completed", [
+            Log::info("Queueing template published notifications", [
                 'template_id' => $template->id,
                 'template_name' => $template->name,
                 'template_type' => $templateType,
-                'emails_sent' => $emailsSent,
-                'total_employees' => $employees->count(),
-                'total_batches' => $batches->count()
+                'total_employees' => $employees->count()
+            ]);
+            
+            // Queue notifications for each employee (no delays, queue handles rate limiting)
+            foreach ($employees as $employee) {
+                if (static::sendTemplatePublishedNotification($employee, $template, $templateType)) {
+                    $emailsSent++;
+                }
+            }
+            
+            Log::info("Template published notifications queued", [
+                'template_id' => $template->id,
+                'template_name' => $template->name,
+                'template_type' => $templateType,
+                'emails_queued' => $emailsSent,
+                'total_employees' => $employees->count()
             ]);
             
             return $emailsSent;
             
         } catch (\Exception $e) {
-            Log::error("Failed to send template published notifications", [
+            Log::error("Failed to queue template published notifications", [
                 'template_id' => $template->id ?? null,
                 'template_type' => $templateType,
                 'error' => $e->getMessage()
@@ -902,75 +877,50 @@ class NotificationService
     }
 
     /**
-     * Send template published notification to a specific user with retry logic
+     * Send template published notification to a specific user
+     * Note: Notifications are queued and will retry automatically via the queue system
      */
     public static function sendTemplatePublishedNotification(User $user, $template, string $templateType = 'appraisal'): bool
     {
-        $maxRetries = config('email_rate_limiting.max_retries', 3);
-        $retryDelay = config('email_rate_limiting.retry_delay', 5);
-        
-        for ($attempt = 1; $attempt <= $maxRetries; $attempt++) {
-            try {
-                $notification = new \App\Notifications\TemplatePublishedNotification($template, $templateType);
-                $user->notify($notification);
-                
-                // Also create in-app notification
-                \App\Models\Notification::createForUser(
-                    $user->id,
-                    'info',
-                    "New {$templateType} form available",
-                    "A new {$templateType} form '{$template->name}' has been published. Please complete it within 7 days.",
-                    [
-                        'action_url' => $templateType === 'goal' 
-                            ? route('goals.form') 
-                            : route('appraisals.create', ['template' => $template->id]),
-                        'action_text' => $templateType === 'goal' ? 'Set Goals' : 'Complete Appraisal',
-                        'priority' => 'high',
-                        'template_id' => $template->id,
-                        'template_type' => $templateType
-                    ]
-                );
-                
-                Log::info("Template published notification sent", [
-                    'user_id' => $user->id,
+        try {
+            $notification = new \App\Notifications\TemplatePublishedNotification($template, $templateType);
+            $user->notify($notification);
+            
+            // Also create in-app notification
+            \App\Models\Notification::createForUser(
+                $user->id,
+                'info',
+                "New {$templateType} form available",
+                "A new {$templateType} form '{$template->name}' has been published. Please complete it within 7 days.",
+                [
+                    'action_url' => $templateType === 'goal' 
+                        ? route('goals.form', ['templateId' => $template->id]) 
+                        : route('appraisals.create', ['template' => $template->id]),
+                    'action_text' => $templateType === 'goal' ? 'Set Goals' : 'Complete Appraisal',
+                    'priority' => 'high',
                     'template_id' => $template->id,
-                    'template_type' => $templateType,
-                    'attempt' => $attempt
-                ]);
-                
-                return true;
-                
-            } catch (\Exception $e) {
-                Log::warning("Template published notification attempt {$attempt} failed", [
-                    'user_id' => $user->id,
-                    'template_id' => $template->id ?? null,
-                    'template_type' => $templateType,
-                    'attempt' => $attempt,
-                    'max_retries' => $maxRetries,
-                    'error' => $e->getMessage()
-                ]);
-                
-                // If this is not the last attempt, wait before retrying
-                if ($attempt < $maxRetries) {
-                    Log::info("Retrying in {$retryDelay} seconds...", [
-                        'user_id' => $user->id,
-                        'next_attempt' => $attempt + 1
-                    ]);
-                    sleep($retryDelay);
-                } else {
-                    // Final attempt failed
-                    Log::error("All attempts failed for template published notification", [
-                        'user_id' => $user->id,
-                        'template_id' => $template->id ?? null,
-                        'template_type' => $templateType,
-                        'total_attempts' => $maxRetries,
-                        'final_error' => $e->getMessage()
-                    ]);
-                }
-            }
+                    'template_type' => $templateType
+                ]
+            );
+            
+            Log::info("Template published notification queued", [
+                'user_id' => $user->id,
+                'template_id' => $template->id,
+                'template_type' => $templateType
+            ]);
+            
+            return true;
+            
+        } catch (\Exception $e) {
+            Log::error("Failed to queue template published notification", [
+                'user_id' => $user->id,
+                'template_id' => $template->id ?? null,
+                'template_type' => $templateType,
+                'error' => $e->getMessage()
+            ]);
+            
+            return false;
         }
-        
-        return false;
     }
 
     /**
